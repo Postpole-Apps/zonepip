@@ -31,3 +31,12 @@ DEEEE
 Line 1 is the header `zonepip 1`, line 2 is `size N`, then N rows of N region
 letters (`A` is region 0, `B` is region 1, and so on; N is at most 26). Blank lines
 and lines starting with `#` are ignored.
+
+## Generator and catalog
+
+`LevelGenerator.generate(difficulty, seed)` is deterministic: a random solution is planted, regions
+are grown around it, and the map is repaired until the solver finds exactly one solution. Bands
+(`Difficulty`) combine grid size with deduction depth from `DeductionRater` (1 single, 2 confinement,
+3 pairs, 4 needs a guess): Easy 5-6 (depth 1-2), Medium 7-8 (depth 2-3), Hard 9-10 (depth 3-4).
+`Catalog` holds three hand-made tutorials and addresses generated level `n` as `<difficulty>-<n>`
+(seed `n`). `GeneratorTest.goldenGeneratedLevels` freezes sample output.
