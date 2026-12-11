@@ -1,6 +1,8 @@
 # CLAUDE.md — Postpole Apps Android template
 
-This repo is the shared starter for small Android apps built by Postpole Apps. Every new app is created from it; your data is stored on your device.
+Zonepip - Android app built by Postpole Apps
+
+TODO: app description.
 
 ## Rules
 - Work only on the issue you were given. One issue = one branch `issue-<number>` = one PR to `main`. Never push to `main`, never force-push, never merge.

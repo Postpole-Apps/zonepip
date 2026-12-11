@@ -1,6 +1,6 @@
-# Android app template
+# Zonepip - Android app built by Postpole Apps
 
-Shared starter for Postpole Apps small Android apps; your data is stored on your device.
+TODO: app description.
 
 ## What's inside
 - Kotlin, Jetpack Compose (Material 3, light/dark/dynamic colour, edge-to-edge)
