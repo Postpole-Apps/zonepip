@@ -55,9 +55,12 @@ import java.util.Currency
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenPro: () -> Unit,
+    onOpenHowToPlay: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
+    val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
+    val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val currency by viewModel.defaultCurrency.collectAsStateWithLifecycle()
@@ -96,6 +99,21 @@ fun SettingsScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+            SectionHeader(R.string.settings_section_gameplay)
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_sound)) },
+                trailingContent = { Switch(checked = soundEnabled, onCheckedChange = viewModel::setSoundEnabled) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_haptics)) },
+                trailingContent = { Switch(checked = hapticsEnabled, onCheckedChange = viewModel::setHapticsEnabled) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.how_to_play_title)) },
+                modifier = Modifier.clickable(onClick = onOpenHowToPlay),
+            )
+            HorizontalDivider()
+
             SectionHeader(R.string.settings_section_appearance)
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_theme)) },
@@ -161,6 +179,7 @@ fun SettingsScreen(
                 headlineContent = { Text(stringResource(R.string.settings_version)) },
                 supportingContent = { Text(BuildConfig.VERSION_NAME) },
             )
+            ListItem(headlineContent = { Text(stringResource(R.string.privacy_data_line)) })
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
                 modifier = Modifier.clickable {
