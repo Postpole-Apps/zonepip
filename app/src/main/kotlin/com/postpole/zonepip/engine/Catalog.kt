@@ -33,6 +33,15 @@ object Catalog {
         return CatalogLevel(idFor(difficulty, index), "Level ${index + 1}", difficulty, g.level)
     }
 
+    /** Every level id in play order: tutorials, then each difficulty pack. Cheap: nothing is generated. */
+    val orderedIds: List<String> by lazy {
+        TUTORIAL_TEXT.indices.map { "tutorial-${it + 1}" } +
+            Difficulty.entries.flatMap { d -> (0 until PACK_SIZE).map { idFor(d, it) } }
+    }
+
+    /** The id after [id] in play order, or null at the end or for an unknown id. */
+    fun nextId(id: String): String? = orderedIds.getOrNull(orderedIds.indexOf(id) + 1).takeIf { id in orderedIds }
+
     /** Look up a level by id, or null if the id is unknown. */
     fun byId(id: String): CatalogLevel? {
         tutorial.firstOrNull { it.id == id }?.let { return it }
