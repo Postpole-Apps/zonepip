@@ -3,7 +3,12 @@
     <string name="app_name">Zonepip</string>
     <string name="nav_levels">Levels</string>
     <string name="nav_game">Game</string>
-    <string name="levels_placeholder">Levels will appear here.</string>
+    <string name="levels_progress">%1$d of %2$d levels cleared</string>
+    <string name="levels_continue">Continue</string>
+    <string name="levels_status_cleared">cleared</string>
+    <string name="levels_status_current">current</string>
+    <string name="levels_status_locked">locked</string>
+    <string name="levels_cell_cd">Level %1$d, %2$s</string>
     <string name="game_loading">Loading level…</string>
     <string name="game_undo">Undo</string>
     <string name="game_restart">Restart</string>

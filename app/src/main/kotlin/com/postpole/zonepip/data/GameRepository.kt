@@ -55,6 +55,15 @@ class GameRepository @Inject constructor(
         }
     }
 
+    /** Replaces the cleared-level set (used by backup restore). The in-progress board is dropped. */
+    suspend fun restoreCompleted(levelIds: Set<String>) {
+        dataStore.edit {
+            it[COMPLETED] = levelIds
+            it.remove(CURRENT_BOARD)
+            it.remove(CURRENT_LEVEL)
+        }
+    }
+
     private companion object {
         val CURRENT_LEVEL = stringPreferencesKey("game_current_level")
         val CURRENT_BOARD = stringPreferencesKey("game_current_board")
