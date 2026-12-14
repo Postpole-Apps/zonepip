@@ -31,6 +31,12 @@ class SettingsRepository @Inject constructor(
     /** Whether to use Material You dynamic colours (Android 12+). */
     val dynamicColor: Flow<Boolean> = dataStore.data.map { it.safe(DYNAMIC_COLOR) ?: true }
 
+    /** Tap sounds on the game board (default on). */
+    val soundEnabled: Flow<Boolean> = dataStore.data.map { it.safe(SOUND) ?: true }
+
+    /** Haptic feedback on the game board (default on). */
+    val hapticsEnabled: Flow<Boolean> = dataStore.data.map { it.safe(HAPTICS) ?: true }
+
     val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
         prefs.safe(THEME_MODE)?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM
     }
@@ -42,6 +48,14 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setDynamicColor(enabled: Boolean) {
         dataStore.edit { it[DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setSoundEnabled(enabled: Boolean) {
+        dataStore.edit { it[SOUND] = enabled }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        dataStore.edit { it[HAPTICS] = enabled }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -70,6 +84,8 @@ class SettingsRepository @Inject constructor(
 
     private companion object {
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val SOUND = booleanPreferencesKey("sound_enabled")
+        val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
     }

@@ -56,6 +56,20 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun soundAndHapticsDefaultOnAndPersistChanges() = runTest {
+        val repo = SettingsRepository(newStore())
+        assertTrue(repo.soundEnabled.first())
+        assertTrue(repo.hapticsEnabled.first())
+        repo.setSoundEnabled(false)
+        assertFalse(repo.soundEnabled.first())
+        assertTrue(repo.hapticsEnabled.first())
+        repo.setHapticsEnabled(false)
+        assertFalse(repo.hapticsEnabled.first())
+        repo.setSoundEnabled(true)
+        assertTrue(repo.soundEnabled.first())
+    }
+
+    @Test
     fun invalidCodesAreRejectedAndPreviousValueKept() = runTest {
         val repo = SettingsRepository(newStore())
         assertTrue(repo.setDefaultCurrency("GBP"))

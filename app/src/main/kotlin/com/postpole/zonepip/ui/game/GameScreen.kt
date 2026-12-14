@@ -1,6 +1,10 @@
 package com.postpole.zonepip.ui.game
 
+import android.view.SoundEffectConstants
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
+import com.postpole.zonepip.ads.AdsViewModel
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,10 +63,22 @@ private val CONFLICT = Color(0xFFD32F2F)
 private val HINT = Color(0xFF1565C0)
 
 @Composable
-fun GameScreen(viewModel: GameViewModel = hiltViewModel()) {
+fun GameScreen(
+    viewModel: GameViewModel = hiltViewModel(),
+    feedback: FeedbackViewModel = hiltViewModel(),
+    ads: AdsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val sound by feedback.soundEnabled.collectAsStateWithLifecycle()
+    val haptics by feedback.hapticsEnabled.collectAsStateWithLifecycle()
+    val showAds by ads.showAds.collectAsStateWithLifecycle()
+    val solvedLevel = state?.takeIf { it.solved }?.title
+    LaunchedEffect(solvedLevel) { solvedLevel?.let(ads::onLevelCleared) }
     GameContent(
         state = state,
+        soundEnabled = sound,
+        hapticsEnabled = haptics,
+        banner = if (showAds) ({ ads.Banner() }) else null,
         onTap = viewModel::tap,
         onLongPress = viewModel::longPress,
         onUndo = viewModel::undo,
@@ -82,8 +98,14 @@ fun GameContent(
     onRestart: () -> Unit,
     onHint: () -> Unit,
     onNext: () -> Unit,
+    soundEnabled: Boolean = false,
+    hapticsEnabled: Boolean = true,
+    banner: (@Composable () -> Unit)? = null,
 ) {
-    Scaffold(topBar = { TopAppBar(title = { Text(state?.title ?: stringResource(R.string.nav_game)) }) }) { padding ->
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(state?.title ?: stringResource(R.string.nav_game)) }) },
+        bottomBar = { banner?.invoke() },
+    ) { padding ->
         if (state == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.game_loading))
@@ -95,7 +117,7 @@ fun GameContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Board(state, onTap, onLongPress)
+            Board(state, onTap, onLongPress, soundEnabled, hapticsEnabled)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onUndo, enabled = state.canUndo && !state.solved, modifier = Modifier.weight(1f)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
@@ -145,8 +167,15 @@ private fun ClearedCard(hasNext: Boolean, onNext: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Board(state: GameUiState, onTap: (Cell) -> Unit, onLongPress: (Cell) -> Unit) {
+private fun Board(
+    state: GameUiState,
+    onTap: (Cell) -> Unit,
+    onLongPress: (Cell) -> Unit,
+    soundEnabled: Boolean,
+    hapticsEnabled: Boolean,
+) {
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val boardCd = stringResource(R.string.game_board_cd, state.title, state.size)
     val emptyText = stringResource(R.string.game_cell_empty)
     val noteText = stringResource(R.string.game_cell_note)
@@ -180,9 +209,13 @@ private fun Board(state: GameUiState, onTap: (Cell) -> Unit, onLongPress: (Cell)
                             .fillMaxSize()
                             .semantics { contentDescription = desc }
                             .combinedClickable(
-                                onClick = { onTap(cell) },
+                                onClick = {
+                                    if (soundEnabled) view.playSoundEffect(SoundEffectConstants.CLICK)
+                                    onTap(cell)
+                                },
                                 onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (soundEnabled) view.playSoundEffect(SoundEffectConstants.CLICK)
                                     onLongPress(cell)
                                 },
                             )

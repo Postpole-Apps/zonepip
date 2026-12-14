@@ -30,15 +30,21 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.zonepip.R
+import com.postpole.zonepip.ads.AdsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LevelsScreen(
     onOpenGame: () -> Unit = {},
     viewModel: LevelsViewModel = hiltViewModel(),
+    ads: AdsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_levels)) }) }) { padding ->
+    val showAds by ads.showAds.collectAsStateWithLifecycle()
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_levels)) }) },
+        bottomBar = { if (showAds) ads.Banner() },
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             Text(
                 stringResource(R.string.levels_progress, state.clearedCount, state.total),

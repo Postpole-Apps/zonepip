@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.postpole.zonepip.ads.AdGateway
+import com.postpole.zonepip.ads.NoOpAdGateway
 import com.postpole.zonepip.analytics.Analytics
 import com.postpole.zonepip.analytics.createAnalytics
 import com.postpole.zonepip.review.ReviewPolicy
@@ -54,6 +56,10 @@ object AppModule {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         analytics = analytics,
     )
+
+    @Provides
+    @Singleton
+    fun provideAdGateway(): AdGateway = NoOpAdGateway
 
     @Provides
     @Singleton

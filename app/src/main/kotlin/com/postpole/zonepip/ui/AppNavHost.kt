@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.postpole.zonepip.R
 import com.postpole.zonepip.ui.game.GameScreen
 import com.postpole.zonepip.ui.levels.LevelsScreen
+import com.postpole.zonepip.ui.howto.HowToPlayScreen
 import com.postpole.zonepip.ui.pro.ProScreen
 import com.postpole.zonepip.ui.settings.SettingsScreen
 
@@ -33,6 +34,7 @@ object Routes {
     const val GAME = "game"
     const val SETTINGS = "settings"
     const val PRO = "pro"
+    const val HOW_TO_PLAY = "how_to_play"
 }
 
 private data class TopLevelDestination(val route: String, val labelRes: Int, val icon: ImageVector)
@@ -97,7 +99,11 @@ fun AppNavHost(onScreen: (String) -> Unit = {}) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenPro = { navController.navigate(Routes.PRO) },
+                    onOpenHowToPlay = { navController.navigate(Routes.HOW_TO_PLAY) },
                 )
+            }
+            composable(Routes.HOW_TO_PLAY) {
+                HowToPlayScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.PRO) {
                 ProScreen(onBack = { navController.popBackStack() })

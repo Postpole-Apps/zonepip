@@ -45,6 +45,11 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
     val isPro: StateFlow<Boolean> = billing.isPro
 
+    val soundEnabled: StateFlow<Boolean> = settings.soundEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    val hapticsEnabled: StateFlow<Boolean> = settings.hapticsEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
     val dynamicColor: StateFlow<Boolean> = settings.dynamicColor
@@ -54,6 +59,14 @@ class SettingsViewModel @Inject constructor(
 
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
+
+    fun setSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch { settings.setSoundEnabled(enabled) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settings.setHapticsEnabled(enabled) }
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
