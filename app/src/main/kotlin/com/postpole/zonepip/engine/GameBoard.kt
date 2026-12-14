@@ -27,12 +27,10 @@ class GameBoard(val level: Level) {
     fun clear(cell: Cell): Boolean = set(cell, CellState.EMPTY)
 
     /** Cycles EMPTY, NOTE, MARKER, EMPTY: the usual tap behaviour. */
-    fun cycle(cell: Cell) {
-        when (stateAt(cell)) {
-            CellState.EMPTY -> note(cell)
-            CellState.NOTE -> place(cell)
-            CellState.MARKER -> clear(cell)
-        }
+    fun cycle(cell: Cell): Boolean = when (stateAt(cell)) {
+        CellState.EMPTY -> note(cell)
+        CellState.NOTE -> place(cell)
+        CellState.MARKER -> clear(cell)
     }
 
     fun undo(): Boolean {

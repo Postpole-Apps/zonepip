@@ -9,6 +9,8 @@ import com.postpole.zonepip.engine.CellState
 import com.postpole.zonepip.engine.Hint
 import com.postpole.zonepip.engine.Solver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -54,8 +56,11 @@ class GameViewModelTest {
         return GameRepository(PreferenceDataStoreFactory.create(scope = scope) { file })
     }
 
-    private suspend fun GameViewModel.loaded(): GameUiState =
-        withTimeout(30_000) { state.first { it != null }!! }
+    /** Waits in real time (levels load on Dispatchers.Default) for a loaded state, optionally of a given level. */
+    private suspend fun GameViewModel.loaded(levelId: String? = null): GameUiState =
+        withContext(Dispatchers.Default) {
+            withTimeout(30_000) { state.first { it != null && (levelId == null || it.levelId == levelId) }!! }
+        }
 
     private val level = Catalog.tutorial.first().level
     private val solution get() = Solver.solve(level)!!
@@ -120,7 +125,7 @@ class GameViewModelTest {
         assertTrue(vm.state.value!!.hasNext)
         assertEquals(setOf("tutorial-1"), repo.completedLevels.first())
         vm.nextLevel()
-        assertEquals("tutorial-2", vm.loaded().levelId)
+        assertEquals("tutorial-2", vm.loaded("tutorial-2").levelId)
     }
 
     @Test
