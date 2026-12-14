@@ -62,7 +62,7 @@ class BackupRepositoryTest {
     fun export_isVersionedAndNamed() {
         val json = export()
         assertEquals(true, json.contains("\"format\": \"postpole-backup\""))
-        assertEquals(true, json.contains("\"version\": 1"))
+        assertEquals(true, json.contains("\"version\": 2"))
     }
 
     @Test

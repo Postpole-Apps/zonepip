@@ -82,7 +82,16 @@ fun AppNavHost(onScreen: (String) -> Unit = {}) {
             startDestination = Routes.LEVELS,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
-            composable(Routes.LEVELS) { LevelsScreen() }
+            composable(Routes.LEVELS) {
+                LevelsScreen(
+                    onOpenGame = {
+                        navController.navigate(Routes.GAME) {
+                            popUpTo(Routes.LEVELS)
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
             composable(Routes.GAME) { GameScreen() }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
