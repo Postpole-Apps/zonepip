@@ -11,7 +11,11 @@ object AnalyticsEvents {
     const val PURCHASE_RESTORED = "purchase_restored"
     const val BACKUP_EXPORTED = "backup_exported"
     const val BACKUP_IMPORTED = "backup_imported"
+    const val LEVEL_START = "level_start"
     const val LEVEL_COMPLETE = "level_complete"
+    const val LEVEL_ABANDON = "level_abandon"
+    const val LEVEL_RESTART = "level_restart"
+    const val HINT_USED = "hint_used"
 }
 
 object AnalyticsParams {
@@ -22,6 +26,11 @@ object AnalyticsParams {
     const val ITEM_COUNT = "item_count"
     const val FORMAT = "format"
     const val LEVEL_ID = "level_id"
+    const val SIZE = "size"
+    const val BAND = "band"
+    const val SECONDS = "seconds"
+    const val HINTS_USED = "hints_used"
+    const val UNDO_COUNT = "undo_count"
 }
 
 /**

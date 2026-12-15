@@ -43,10 +43,16 @@ data class GameUiState(
 }
 
 @HiltViewModel
-class GameViewModel @Inject constructor(
+class GameViewModel internal constructor(
     private val repo: GameRepository,
     private val analytics: Analytics,
+    /** Clock for play time; replaced in tests. */
+    private val nowMs: () -> Long,
 ) : ViewModel() {
+
+    @Inject
+    constructor(repo: GameRepository, analytics: Analytics) : this(repo, analytics, System::currentTimeMillis)
+
 
     private val _state = MutableStateFlow<GameUiState?>(null)
 
@@ -57,6 +63,12 @@ class GameViewModel @Inject constructor(
     private var current: CatalogLevel? = null
     private var hint: Hint? = null
 
+    // Per-level play stats for analytics; reset whenever a level is opened.
+    private var startedAtMs = 0L
+    private var hintsUsed = 0
+    private var undoCount = 0
+    private var cleared = false
+
     init {
         viewModelScope.launch {
             val saved = repo.current()
@@ -64,18 +76,49 @@ class GameViewModel @Inject constructor(
             val id = saved?.levelId?.takeIf { it in Catalog.orderedIds }
                 ?: Catalog.orderedIds.firstOrNull { it !in done }
                 ?: Catalog.orderedIds.first()
-            open(id, if (id == saved?.levelId) saved.board else null)
+            val resumed = id == saved?.levelId
+            open(id, if (resumed) saved.board else null, announce = !resumed)
         }
     }
 
-    private suspend fun open(id: String, encodedBoard: String?) {
+    /** [announce] is false when resuming an autosaved game, so `level_start` isn't logged twice. */
+    private suspend fun open(id: String, encodedBoard: String?, announce: Boolean) {
         val level = withContext(Dispatchers.Default) { Catalog.byId(id) } ?: return
         val restored = encodedBoard?.let { GameBoard.decode(level.level, it) }?.takeUnless { it.isSolved() }
         current = level
         board = restored ?: GameBoard(level.level)
         hint = null
+        startedAtMs = nowMs()
+        hintsUsed = 0
+        undoCount = 0
+        cleared = false
         repo.setCurrent(id)
         publish()
+        if (announce) {
+            analytics.logEvent(
+                AnalyticsEvents.LEVEL_START,
+                mapOf(
+                    AnalyticsParams.LEVEL_ID to level.id,
+                    AnalyticsParams.SIZE to level.level.size,
+                    AnalyticsParams.BAND to (level.difficulty?.name?.lowercase() ?: "tutorial"),
+                ),
+            )
+        }
+    }
+
+    private fun secondsPlayed(): Long = ((nowMs() - startedAtMs) / 1000).coerceAtLeast(0)
+
+    internal fun onClearedForTest() = onCleared()
+
+    /** Leaving the screen with an uncleared level counts as abandoning it. */
+    override fun onCleared() {
+        val level = current
+        if (level != null && !cleared && _state.value?.solved != true) {
+            analytics.logEvent(
+                AnalyticsEvents.LEVEL_ABANDON,
+                mapOf(AnalyticsParams.LEVEL_ID to level.id, AnalyticsParams.SECONDS to secondsPlayed()),
+            )
+        }
     }
 
     /** Tap: cycles empty, "not here" note, marker, empty. */
@@ -86,11 +129,20 @@ class GameViewModel @Inject constructor(
         if (it.stateAt(cell) == CellState.MARKER) it.clear(cell) else it.place(cell)
     }
 
-    fun undo() = act { it.undo() }
+    fun undo() = act {
+        val undone = it.undo()
+        if (undone) undoCount++
+        undone
+    }
 
-    fun restart() = act {
-        it.restart()
-        true
+    fun restart() {
+        if (_state.value?.solved == true) return
+        val level = current ?: return
+        act {
+            it.restart()
+            true
+        }
+        analytics.logEvent(AnalyticsEvents.LEVEL_RESTART, mapOf(AnalyticsParams.LEVEL_ID to level.id))
     }
 
     /** Shows a hint on the board; the next action removes it. */
@@ -99,11 +151,16 @@ class GameViewModel @Inject constructor(
         if (_state.value?.solved == true) return
         hint = b.hint()
         publish()
+        val level = current ?: return
+        if (hint != null) {
+            hintsUsed++
+            analytics.logEvent(AnalyticsEvents.HINT_USED, mapOf(AnalyticsParams.LEVEL_ID to level.id))
+        }
     }
 
     fun nextLevel() {
         val id = current?.id?.let(Catalog::nextId) ?: return
-        viewModelScope.launch { open(id, null) }
+        viewModelScope.launch { open(id, null, announce = true) }
     }
 
     private fun act(action: (GameBoard) -> Boolean) {
@@ -113,10 +170,21 @@ class GameViewModel @Inject constructor(
         hint = null
         publish()
         val level = current ?: return
+        if (b.isSolved()) {
+            cleared = true
+            analytics.logEvent(
+                AnalyticsEvents.LEVEL_COMPLETE,
+                mapOf(
+                    AnalyticsParams.LEVEL_ID to level.id,
+                    AnalyticsParams.SECONDS to secondsPlayed(),
+                    AnalyticsParams.HINTS_USED to hintsUsed,
+                    AnalyticsParams.UNDO_COUNT to undoCount,
+                ),
+            )
+        }
         viewModelScope.launch {
             if (b.isSolved()) {
                 repo.markCompleted(level.id)
-                analytics.logEvent(AnalyticsEvents.LEVEL_COMPLETE, mapOf(AnalyticsParams.LEVEL_ID to level.id))
             } else {
                 repo.saveBoard(level.id, b.encode())
             }

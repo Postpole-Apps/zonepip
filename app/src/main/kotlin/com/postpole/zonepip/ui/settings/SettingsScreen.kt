@@ -34,6 +34,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,7 +59,9 @@ fun SettingsScreen(
     onOpenPro: () -> Unit,
     onOpenHowToPlay: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    support: SupportViewModel = hiltViewModel(),
 ) {
+    val scope = rememberCoroutineScope()
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
     val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
@@ -186,23 +190,24 @@ fun SettingsScreen(
                     context.openLink(Intent(Intent.ACTION_VIEW, Uri.parse(context.getString(R.string.privacy_policy_url))))
                 },
             )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_feedback)) },
-                supportingContent = { Text(stringResource(R.string.support_email)) },
-                modifier = Modifier.clickable {
-                    val email = context.getString(R.string.support_email)
-                    context.openLink(
-                        Intent(Intent.ACTION_SENDTO).apply {
-                            data = Uri.parse("mailto:")
-                            putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
-                            putExtra(
-                                Intent.EXTRA_SUBJECT,
-                                context.getString(R.string.settings_feedback_subject, context.getString(R.string.app_name)),
+            val supportEmail = stringResource(R.string.support_email)
+            if (supportEmail.isNotBlank()) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_feedback)) },
+                    supportingContent = { Text(supportEmail) },
+                    modifier = Modifier.clickable {
+                        scope.launch {
+                            val intent = buildFeedbackIntent(
+                                supportEmail = supportEmail,
+                                subject = context.getString(R.string.settings_feedback_subject, context.getString(R.string.app_name)),
+                                versionName = BuildConfig.VERSION_NAME,
+                                levelId = support.currentLevelId(),
                             )
-                        },
-                    )
-                },
-            )
+                            intent?.let(context::openLink)
+                        }
+                    },
+                )
+            }
         }
     }
 
