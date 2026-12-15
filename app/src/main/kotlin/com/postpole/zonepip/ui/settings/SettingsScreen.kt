@@ -47,6 +47,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.zonepip.BuildConfig
 import com.postpole.zonepip.R
+import com.postpole.zonepip.data.RegionStyleMode
 import com.postpole.zonepip.data.ThemeMode
 import com.postpole.zonepip.util.launchSafelyOrToast
 import com.postpole.zonepip.util.startExternalActivity
@@ -72,6 +73,8 @@ fun SettingsScreen(
     val resolver = context.contentResolver
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val regionStyle by viewModel.regionStyle.collectAsStateWithLifecycle()
+    var showRegionStyle by rememberSaveable { mutableStateOf(false) }
     var showTheme by rememberSaveable { mutableStateOf(false) }
     var showCurrency by rememberSaveable { mutableStateOf(false) }
     var pendingImport by rememberSaveable { mutableStateOf<String?>(null) }
@@ -115,6 +118,14 @@ fun SettingsScreen(
             ListItem(
                 headlineContent = { Text(stringResource(R.string.how_to_play_title)) },
                 modifier = Modifier.clickable(onClick = onOpenHowToPlay),
+            )
+            HorizontalDivider()
+
+            SectionHeader(R.string.settings_section_board)
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_region_style)) },
+                supportingContent = { Text(stringResource(regionStyle.label())) },
+                modifier = Modifier.clickable { showRegionStyle = true },
             )
             HorizontalDivider()
 
@@ -211,6 +222,26 @@ fun SettingsScreen(
         }
     }
 
+    if (showRegionStyle) {
+        ChoiceDialog(
+            title = R.string.settings_region_style,
+            onDismiss = { showRegionStyle = false },
+        ) {
+            RegionStyleMode.entries.forEach { mode ->
+                Row(
+                    Modifier.fillMaxWidthClickable {
+                        viewModel.setRegionStyle(mode)
+                        showRegionStyle = false
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = mode == regionStyle, onClick = null)
+                    Text(stringResource(mode.label()), Modifier.padding(start = 12.dp))
+                }
+            }
+        }
+    }
+
     if (showTheme) {
         ChoiceDialog(
             title = R.string.settings_theme,
@@ -300,6 +331,12 @@ private fun ChoiceDialog(title: Int, onDismiss: () -> Unit, content: @Composable
 
 private fun Modifier.fillMaxWidthClickable(onClick: () -> Unit): Modifier =
     fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 12.dp)
+
+private fun RegionStyleMode.label(): Int = when (this) {
+    RegionStyleMode.COLOURS -> R.string.region_style_colours
+    RegionStyleMode.COLOURS_PATTERNS -> R.string.region_style_colours_patterns
+    RegionStyleMode.PATTERNS_ONLY -> R.string.region_style_patterns_only
+}
 
 private fun ThemeMode.label(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.theme_system

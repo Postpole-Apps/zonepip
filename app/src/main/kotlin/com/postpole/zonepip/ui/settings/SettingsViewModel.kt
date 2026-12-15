@@ -10,6 +10,7 @@ import com.postpole.zonepip.analytics.AnalyticsParams
 import com.postpole.zonepip.billing.BillingRepository
 import com.postpole.zonepip.data.BackupRepository
 import com.postpole.zonepip.data.InvalidBackupException
+import com.postpole.zonepip.data.RegionStyleMode
 import com.postpole.zonepip.data.SettingsRepository
 import com.postpole.zonepip.data.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,6 +51,9 @@ class SettingsViewModel @Inject constructor(
     val hapticsEnabled: StateFlow<Boolean> = settings.hapticsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    val regionStyle: StateFlow<RegionStyleMode> = settings.regionStyle
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RegionStyleMode.COLOURS_PATTERNS)
+
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
     val dynamicColor: StateFlow<Boolean> = settings.dynamicColor
@@ -66,6 +70,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setHapticsEnabled(enabled) }
+    }
+
+    fun setRegionStyle(mode: RegionStyleMode) {
+        viewModelScope.launch { settings.setRegionStyle(mode) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
