@@ -1,6 +1,7 @@
 package com.postpole.zonepip.ui.game
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.postpole.zonepip.analytics.Analytics
 import com.postpole.zonepip.analytics.NoOpAnalytics
 import com.postpole.zonepip.data.GameRepository
 import com.postpole.zonepip.engine.Catalog
@@ -126,6 +127,89 @@ class GameViewModelTest {
         assertEquals(setOf("tutorial-1"), repo.completedLevels.first())
         vm.nextLevel()
         assertEquals("tutorial-2", vm.loaded("tutorial-2").levelId)
+    }
+
+    private class FakeAnalytics : Analytics {
+        val events = mutableListOf<Pair<String, Map<String, Any>>>()
+        override fun logEvent(name: String, params: Map<String, Any>) {
+            events += name to params
+        }
+        override fun setUserProperty(name: String, value: String?) = Unit
+        override fun logScreenView(screenName: String) = Unit
+        override fun recordNonFatal(throwable: Throwable) = Unit
+        fun named(n: String) = events.filter { it.first == n }.map { it.second }
+    }
+
+    @Test
+    fun levelStartEmitsOnceWithSizeAndBand() = runTest {
+        val a = FakeAnalytics()
+        GameViewModel(repo(), a).loaded()
+        assertEquals(
+            listOf(mapOf("level_id" to "tutorial-1", "size" to 4, "band" to "tutorial")),
+            a.named("level_start"),
+        )
+    }
+
+    @Test
+    fun hintAndRestartEmitOnce() = runTest {
+        val a = FakeAnalytics()
+        val vm = GameViewModel(repo(), a)
+        vm.loaded()
+        vm.showHint()
+        vm.restart()
+        assertEquals(listOf(mapOf<String, Any>("level_id" to "tutorial-1")), a.named("hint_used"))
+        assertEquals(listOf(mapOf<String, Any>("level_id" to "tutorial-1")), a.named("level_restart"))
+    }
+
+    @Test
+    fun completeEmitsOnceWithStatsAndNoAbandon() = runTest {
+        val a = FakeAnalytics()
+        var now = 0L
+        val vm = GameViewModel(repo(), a) { now }
+        vm.loaded()
+        now = 12_500
+        vm.showHint()
+        val sol = solution.toList()
+        vm.longPress(sol[0])
+        vm.undo()
+        sol.forEach { vm.longPress(it) }
+        assertTrue(vm.state.value!!.solved)
+        assertEquals(
+            listOf(
+                mapOf<String, Any>(
+                    "level_id" to "tutorial-1", "seconds" to 12L, "hints_used" to 1, "undo_count" to 1,
+                ),
+            ),
+            a.named("level_complete"),
+        )
+        vm.onClearedForTest()
+        assertTrue(a.named("level_abandon").isEmpty())
+    }
+
+    @Test
+    fun leavingUnclearedLevelEmitsAbandonOnce() = runTest {
+        val a = FakeAnalytics()
+        var now = 0L
+        val vm = GameViewModel(repo(), a) { now }
+        vm.loaded()
+        now = 7_000
+        vm.onClearedForTest()
+        assertEquals(
+            listOf(mapOf<String, Any>("level_id" to "tutorial-1", "seconds" to 7L)),
+            a.named("level_abandon"),
+        )
+    }
+
+    @Test
+    fun restoringSavedGameDoesNotEmitLevelStart() = runTest {
+        val first = GameViewModel(repo(), NoOpAnalytics)
+        first.loaded()
+        first.tap(Cell(0, 0))
+        scopes.first().cancel()
+
+        val a = FakeAnalytics()
+        GameViewModel(repo(), a).loaded()
+        assertTrue(a.named("level_start").isEmpty())
     }
 
     @Test
