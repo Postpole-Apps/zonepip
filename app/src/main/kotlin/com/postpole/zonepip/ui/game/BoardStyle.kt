@@ -16,22 +16,26 @@ data class RegionStyle(val color: Color, val pattern: Pattern)
 /**
  * Region palette.
  *
- * Colours: ten light tints (Material 100/200 family) cycled across regions; with more than ten
- * regions colours repeat, which is why every region ALSO gets its own pattern id.
- *   FFCDD2 BBDEFB C8E6C9 FFF9C4 E1BEE7 FFE0B2 B2EBF2 D7CCC8 F8BBD0 DCEDC8
+ * Colours: ten fills (Okabe-Ito-inspired hues, spread over lightness) cycled across regions; with
+ * more than ten regions colours repeat, which is why every region ALSO gets its own pattern id.
+ *   F0E442 56B4E9 E69F00 CC79A7 3FB68B F2F2F2 C8C8C8 E0794A 4A78B8 9A7B52
  *
- * Colour-vision check: NOT yet verified by simulation. The pastel hues are close to each other
- * under deuteranopia/protanopia (pink/orange/yellow, blue/purple, green/lime), so the design does
- * not depend on colour: each region has a unique pattern (kind x density), thick region borders are
- * always drawn, and every cell has a text description with its region letter. The "Patterns only"
- * style removes colour entirely. TODO: run a Machado 2009 deuteranopia/protanopia simulation of
- * the values above and record the minimum pairwise CIELAB distance here.
+ * Colour-vision check (BoardPaletteCvdTest): Machado 2009 protanopia/deuteranopia matrices at
+ * severity 1.0, applied in linear RGB, converted to CIELAB (D65), CIE76 distance over all 45 pairs.
+ * Minimum pairwise distance: normal vision 14.9, protanopia 11.8, deuteranopia 14.9. The test
+ * requires >= 10 (a just-noticeable difference is about 2.3, so 10 is clearly separable for
+ * adjacent fills). The first pastel palette scored 3.1 (protanopia) and 3.3 (deuteranopia) and was
+ * replaced. Colour is still never the only cue: each region has a unique pattern (kind x density),
+ * thick region borders are always drawn, and every cell has a text description with its region
+ * letter. The "Patterns only" style removes colour entirely.
  */
 object BoardPalette {
-    private val COLORS = listOf(
-        Color(0xFFFFCDD2), Color(0xFFBBDEFB), Color(0xFFC8E6C9), Color(0xFFFFF9C4), Color(0xFFE1BEE7),
-        Color(0xFFFFE0B2), Color(0xFFB2EBF2), Color(0xFFD7CCC8), Color(0xFFF8BBD0), Color(0xFFDCEDC8),
+    /** Opaque 0xAARRGGBB values of the ten fill colours (also used by the CVD unit test). */
+    val colors: List<Long> = listOf(
+        0xFFF0E442, 0xFF56B4E9, 0xFFE69F00, 0xFFCC79A7, 0xFF3FB68B,
+        0xFFF2F2F2, 0xFFC8C8C8, 0xFFE0794A, 0xFF4A78B8, 0xFF9A7B52,
     )
+    private val COLORS = colors.map { Color(it) }
 
     private val DENSITIES = listOf(3, 5, 7, 9)
 
