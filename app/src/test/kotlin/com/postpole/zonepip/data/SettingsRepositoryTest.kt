@@ -70,6 +70,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun regionStyleDefaultsToColoursPlusPatternsAndPersistsEachStyle() = runTest {
+        val repo = SettingsRepository(newStore())
+        assertEquals(RegionStyleMode.COLOURS_PATTERNS, repo.regionStyle.first())
+        RegionStyleMode.entries.forEach { mode ->
+            repo.setRegionStyle(mode)
+            assertEquals(mode, repo.regionStyle.first())
+        }
+    }
+
+    @Test
     fun invalidCodesAreRejectedAndPreviousValueKept() = runTest {
         val repo = SettingsRepository(newStore())
         assertTrue(repo.setDefaultCurrency("GBP"))

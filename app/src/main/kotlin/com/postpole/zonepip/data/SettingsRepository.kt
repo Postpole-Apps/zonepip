@@ -14,6 +14,9 @@ import javax.inject.Singleton
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** How board regions are told apart. */
+enum class RegionStyleMode { COLOURS, COLOURS_PATTERNS, PATTERNS_ONLY }
+
 /** Currency for [locale] (India -> INR), or USD if the locale has no country/currency. */
 fun defaultCurrencyFor(locale: Locale): String =
     try {
@@ -37,7 +40,13 @@ class SettingsRepository @Inject constructor(
     /** Haptic feedback on the game board (default on). */
     val hapticsEnabled: Flow<Boolean> = dataStore.data.map { it.safe(HAPTICS) ?: true }
 
-    val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
+    /** Region style on the board (default colours + patterns). */
+    val regionStyle: Flow<RegionStyleMode> = dataStore.data.map { prefs ->
+        prefs.safe(REGION_STYLE)?.let { name -> RegionStyleMode.entries.firstOrNull { it.name == name } }
+            ?: RegionStyleMode.COLOURS_PATTERNS
+    }
+
+    val themeMode: Flow<ThemeMode> =dataStore.data.map { prefs ->
         prefs.safe(THEME_MODE)?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM
     }
 
@@ -56,6 +65,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         dataStore.edit { it[HAPTICS] = enabled }
+    }
+
+    suspend fun setRegionStyle(mode: RegionStyleMode) {
+        dataStore.edit { it[REGION_STYLE] = mode.name }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -87,6 +100,7 @@ class SettingsRepository @Inject constructor(
         val SOUND = booleanPreferencesKey("sound_enabled")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val REGION_STYLE = stringPreferencesKey("region_style")
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
     }
 }
