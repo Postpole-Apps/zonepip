@@ -1,8 +1,14 @@
 package com.postpole.zonepip.ui.game
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import org.junit.Assert.assertTrue
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.zonepip.R
 import com.postpole.zonepip.data.RegionStyleMode
@@ -52,6 +58,33 @@ class GameBoardAccessibilityTest {
         composeRule.onNodeWithContentDescription(marker).assertExists()
         composeRule.onNodeWithContentDescription(note).assertExists()
         composeRule.onNodeWithContentDescription(empty).assertExists()
+    }
+
+    @Test
+    fun fontScale2_clearedCardAndStackedButtonsStayInsideScreen() {
+        composeRule.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = 2f)) {
+                GameContent(
+                    state = state(solved = true).copy(hasNext = true),
+                    onTap = {}, onLongPress = {}, onUndo = {}, onRestart = {}, onHint = {}, onNext = {},
+                )
+            }
+        }
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        listOf(R.string.game_cleared_title, R.string.game_cleared_message, R.string.game_next_level).forEach {
+            val node = composeRule.onNodeWithText(string(it)).assertExists()
+            val b = node.fetchSemanticsNode().boundsInRoot
+            assertTrue("${string(it)} overflows horizontally", b.left >= root.left && b.right <= root.right)
+        }
+        // Above 1.3x the three action buttons are stacked, so each sits below the previous one.
+        // The third button can fall below the small test viewport (reported with a zero top), so only the
+        // first two are compared vertically; all three must exist.
+        composeRule.onNodeWithText(string(R.string.game_hint)).assertExists()
+        val undo = composeRule.onNodeWithText(string(R.string.game_undo)).fetchSemanticsNode().boundsInRoot
+        val restart = composeRule.onNodeWithText(string(R.string.game_restart)).fetchSemanticsNode().boundsInRoot
+        assertTrue("buttons are not stacked: $undo $restart", undo.top < restart.top)
+        assertTrue("buttons overflow horizontally", undo.right <= root.right && restart.right <= root.right)
     }
 
     @Test
