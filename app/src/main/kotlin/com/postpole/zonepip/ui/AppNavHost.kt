@@ -46,7 +46,7 @@ private val topLevelDestinations = listOf(
 )
 
 @Composable
-fun AppNavHost(onScreen: (String) -> Unit = {}) {
+fun AppNavHost(onScreen: (String) -> Unit = {}, onReplayTutorial: () -> Unit = {}) {
     val navController = rememberNavController()
     DisposableEffect(navController) {
         val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
@@ -100,6 +100,7 @@ fun AppNavHost(onScreen: (String) -> Unit = {}) {
                     onBack = { navController.popBackStack() },
                     onOpenPro = { navController.navigate(Routes.PRO) },
                     onOpenHowToPlay = { navController.navigate(Routes.HOW_TO_PLAY) },
+                    onReplayTutorial = onReplayTutorial,
                 )
             }
             composable(Routes.HOW_TO_PLAY) {

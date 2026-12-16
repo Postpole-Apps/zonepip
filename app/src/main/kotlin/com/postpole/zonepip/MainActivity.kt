@@ -20,6 +20,8 @@ import com.postpole.zonepip.data.ThemeMode
 import com.postpole.zonepip.ui.AppNavHost
 import com.postpole.zonepip.ui.MainViewModel
 import com.postpole.zonepip.ui.theme.ZonepipTheme
+import com.postpole.zonepip.ui.tutorial.TutorialGate
+import com.postpole.zonepip.ui.tutorial.TutorialScreen
 import com.postpole.zonepip.update.InAppUpdate
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -47,7 +49,14 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             ZonepipTheme(darkTheme = dark, dynamicColor = theme.dynamicColor) {
-                AppNavHost(onScreen = viewModel::onScreen)
+                val showTutorial by viewModel.showTutorial.collectAsStateWithLifecycle()
+                TutorialGate(
+                    showTutorial = showTutorial,
+                    tutorial = { TutorialScreen(onExit = viewModel::tutorialExited) },
+                    main = {
+                        AppNavHost(onScreen = viewModel::onScreen, onReplayTutorial = viewModel::replayTutorial)
+                    },
+                )
                 if (updateReady && !dismissed) {
                     AlertDialog(
                         onDismissRequest = { dismissed = true },

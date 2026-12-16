@@ -16,6 +16,10 @@ object AnalyticsEvents {
     const val LEVEL_ABANDON = "level_abandon"
     const val LEVEL_RESTART = "level_restart"
     const val HINT_USED = "hint_used"
+    const val TUTORIAL_START = "tutorial_start"
+    const val TUTORIAL_STEP = "tutorial_step"
+    const val TUTORIAL_COMPLETE = "tutorial_complete"
+    const val TUTORIAL_SKIP = "tutorial_skip"
 }
 
 object AnalyticsParams {
@@ -31,6 +35,7 @@ object AnalyticsParams {
     const val SECONDS = "seconds"
     const val HINTS_USED = "hints_used"
     const val UNDO_COUNT = "undo_count"
+    const val STEP_INDEX = "index"
 }
 
 /**

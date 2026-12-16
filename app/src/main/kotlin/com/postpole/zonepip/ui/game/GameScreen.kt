@@ -198,13 +198,14 @@ private fun ClearedCard(hasNext: Boolean, onNext: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Board(
+internal fun Board(
     state: GameUiState,
     regionStyle: RegionStyleMode,
     onTap: (Cell) -> Unit,
     onLongPress: (Cell) -> Unit,
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
+    blockedCells: Set<Cell> = emptySet(),
 ) {
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
@@ -258,7 +259,7 @@ private fun Board(
                             val cellState = state.stateAt(pos)
                             val conflict = pos in state.conflictCells
                             val region = state.regionAt(pos)
-                            val desc = cellDescription(labels, r, c, region, cellState, conflict = conflict)
+                            val desc = cellDescription(labels, r, c, region, cellState, blocked = pos in blockedCells, conflict = conflict)
                             // Edges where the neighbour belongs to a different region get a thick border.
                             val top = r == 0 || state.regionAt(Cell(r - 1, c)) != region
                             val bottom = r == state.size - 1 || state.regionAt(Cell(r + 1, c)) != region
@@ -283,6 +284,7 @@ private fun Board(
                                     .drawBehind {
                                         val look = CellLook(regionStyle, region, surface, onSurface)
                                         drawCell(look, cellState, conflict, hinted, top, bottom, left, right)
+                                        if (pos in blockedCells) drawRect(look.ink.copy(alpha = 0.3f))
                                     },
                             )
                         }
