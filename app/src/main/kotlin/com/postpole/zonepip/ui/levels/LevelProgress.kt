@@ -1,9 +1,12 @@
 package com.postpole.zonepip.ui.levels
 
+import com.postpole.zonepip.ui.pro.ProAccess
+
 enum class LevelStatus { CLEARED, CURRENT, LOCKED }
 
-data class LevelEntry(val id: String, val number: Int, val status: LevelStatus) {
-    val playable: Boolean get() = status != LevelStatus.LOCKED
+/** [proLocked]: a Pro pack level beyond the free preview while Pro is not active. */
+data class LevelEntry(val id: String, val number: Int, val status: LevelStatus, val proLocked: Boolean = false) {
+    val playable: Boolean get() = status != LevelStatus.LOCKED && !proLocked
 }
 
 /** Pure progress rules: levels unlock in order, the first uncleared level is the current one. */
@@ -22,6 +25,14 @@ object LevelProgress {
             LevelEntry(id, i + 1, status)
         }
     }
+
+    /**
+     * Entries of one Pro pack. Progress inside the pack works as for the free sequence; levels
+     * beyond the free preview are [LevelEntry.proLocked] unless [isPro]. Cleared levels keep their
+     * status either way, so a revoked Pro never erases progress.
+     */
+    fun packEntries(ordered: List<String>, completed: Set<String>, isPro: Boolean): List<LevelEntry> =
+        entries(ordered, completed).map { it.copy(proLocked = !ProAccess.isLevelUnlocked(it.id, isPro)) }
 
     /**
      * The level Continue should open: the saved level if it is still playable, otherwise the

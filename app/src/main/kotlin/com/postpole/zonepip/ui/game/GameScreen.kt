@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -59,6 +60,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.zonepip.R
 import com.postpole.zonepip.ads.AdsViewModel
+import com.postpole.zonepip.data.BoardTheme
 import com.postpole.zonepip.data.RegionStyleMode
 import com.postpole.zonepip.engine.Cell
 import com.postpole.zonepip.engine.CellState
@@ -78,6 +80,7 @@ fun GameScreen(
     val sound by feedback.soundEnabled.collectAsStateWithLifecycle()
     val haptics by feedback.hapticsEnabled.collectAsStateWithLifecycle()
     val regionStyle by feedback.regionStyle.collectAsStateWithLifecycle()
+    val boardTheme by feedback.boardTheme.collectAsStateWithLifecycle()
     val showAds by ads.showAds.collectAsStateWithLifecycle()
     val solvedLevel = state?.takeIf { it.solved }?.title
     LaunchedEffect(solvedLevel) { solvedLevel?.let(ads::onLevelCleared) }
@@ -86,6 +89,7 @@ fun GameScreen(
         soundEnabled = sound,
         hapticsEnabled = haptics,
         regionStyle = regionStyle,
+        boardTheme = boardTheme,
         banner = if (showAds) ({ ads.Banner() }) else null,
         onTap = viewModel::tap,
         onLongPress = viewModel::longPress,
@@ -109,6 +113,7 @@ fun GameContent(
     soundEnabled: Boolean = false,
     hapticsEnabled: Boolean = true,
     regionStyle: RegionStyleMode = RegionStyleMode.COLOURS_PATTERNS,
+    boardTheme: BoardTheme = BoardTheme.DEFAULT,
     banner: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
@@ -126,7 +131,7 @@ fun GameContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Board(state, regionStyle, onTap, onLongPress, soundEnabled, hapticsEnabled)
+            Board(state, regionStyle, onTap, onLongPress, soundEnabled, hapticsEnabled, theme = boardTheme)
             ActionButtons(state, onUndo, onRestart, onHint)
             val message = when {
                 state.solved -> null
@@ -211,7 +216,9 @@ internal fun Board(
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
     blockedCells: Set<Cell> = emptySet(),
+    theme: BoardTheme = BoardTheme.DEFAULT,
 ) {
+    val themeLook = remember(theme) { theme.look() }
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val boardCd = stringResource(R.string.game_board_cd, state.title, state.size)
@@ -287,7 +294,7 @@ internal fun Board(
                                         },
                                     )
                                     .drawBehind {
-                                        val look = CellLook(regionStyle, region, surface, onSurface)
+                                        val look = CellLook(regionStyle, region, surface, onSurface, themeLook)
                                         drawCell(look, cellState, conflict, hinted, top, bottom, left, right)
                                         if (pos in blockedCells) drawRect(look.ink.copy(alpha = 0.3f))
                                     },
@@ -301,9 +308,10 @@ internal fun Board(
 }
 
 /** Colours and texture for one cell under the chosen [RegionStyleMode]. */
-private class CellLook(mode: RegionStyleMode, region: Int, surface: Color, onSurface: Color) {
+private class CellLook(mode: RegionStyleMode, region: Int, surface: Color, onSurface: Color, theme: ThemeLook) {
     private val style = BoardPalette.styleFor(region)
-    val fill: Color = if (mode == RegionStyleMode.PATTERNS_ONLY) surface else style.color
+    val marker: MarkerShape = theme.marker
+    val fill: Color = if (mode == RegionStyleMode.PATTERNS_ONLY) surface else theme.color(region)
     val ink: Color = if (mode == RegionStyleMode.PATTERNS_ONLY) onSurface else INK
     val markerCore: Color = if (mode == RegionStyleMode.PATTERNS_ONLY) surface else Color.White
     val pattern: Pattern? = style.pattern.takeIf { mode != RegionStyleMode.COLOURS }
@@ -343,8 +351,8 @@ private fun DrawScope.drawCell(
             drawLine(ink, Offset(w - m, m), Offset(m, h - m), sw)
         }
         CellState.MARKER -> {
-            drawCircle(ink, radius = w * 0.3f)
-            drawCircle(look.markerCore, radius = w * 0.1f)
+            fillMarker(look.marker, ink, w / 2, h / 2, w * 0.3f)
+            fillMarker(look.marker, look.markerCore, w / 2, h / 2, w * 0.1f)
         }
     }
     if (conflict) {
@@ -354,6 +362,38 @@ private fun DrawScope.drawCell(
     if (hinted) {
         val sw = 4.dp.toPx()
         drawRect(HINT, topLeft = Offset(sw / 2, sw / 2), size = Size(w - sw, h - sw), style = Stroke(sw))
+    }
+}
+
+/** Fills a marker of [shape] centred on ([cx], [cy]); [r] is the circle radius, other shapes cover a similar area. */
+private fun DrawScope.fillMarker(shape: MarkerShape, color: Color, cx: Float, cy: Float, r: Float) {
+    when (shape) {
+        MarkerShape.CIRCLE -> drawCircle(color, radius = r, center = Offset(cx, cy))
+        MarkerShape.SQUARE -> {
+            val half = r * 0.88f
+            drawRect(color, topLeft = Offset(cx - half, cy - half), size = Size(half * 2, half * 2))
+        }
+        MarkerShape.DIAMOND -> {
+            val d = r * 1.2f
+            val path = Path().apply {
+                moveTo(cx, cy - d)
+                lineTo(cx + d, cy)
+                lineTo(cx, cy + d)
+                lineTo(cx - d, cy)
+                close()
+            }
+            drawPath(path, color)
+        }
+        MarkerShape.TRIANGLE -> {
+            val d = r * 1.25f
+            val path = Path().apply {
+                moveTo(cx, cy - d)
+                lineTo(cx + d, cy + d * 0.8f)
+                lineTo(cx - d, cy + d * 0.8f)
+                close()
+            }
+            drawPath(path, color)
+        }
     }
 }
 

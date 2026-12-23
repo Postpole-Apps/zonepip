@@ -49,6 +49,7 @@ import com.postpole.zonepip.BuildConfig
 import com.postpole.zonepip.R
 import com.postpole.zonepip.data.RegionStyleMode
 import com.postpole.zonepip.data.ThemeMode
+import com.postpole.zonepip.ui.pro.ProAccess
 import com.postpole.zonepip.util.launchSafelyOrToast
 import com.postpole.zonepip.util.startExternalActivity
 import java.util.Currency
@@ -75,6 +76,8 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val regionStyle by viewModel.regionStyle.collectAsStateWithLifecycle()
+    val boardTheme by viewModel.boardTheme.collectAsStateWithLifecycle()
+    var showBoardTheme by rememberSaveable { mutableStateOf(false) }
     var showRegionStyle by rememberSaveable { mutableStateOf(false) }
     var showTheme by rememberSaveable { mutableStateOf(false) }
     var showCurrency by rememberSaveable { mutableStateOf(false) }
@@ -131,6 +134,11 @@ fun SettingsScreen(
                 headlineContent = { Text(stringResource(R.string.settings_region_style)) },
                 supportingContent = { Text(stringResource(regionStyle.label())) },
                 modifier = Modifier.clickable { showRegionStyle = true },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_board_theme)) },
+                supportingContent = { Text(stringResource(ProAccess.effectiveTheme(boardTheme, isPro).label())) },
+                modifier = Modifier.clickable { showBoardTheme = true },
             )
             HorizontalDivider()
 
@@ -244,6 +252,26 @@ fun SettingsScreen(
                     Text(stringResource(mode.label()), Modifier.padding(start = 12.dp))
                 }
             }
+        }
+    }
+
+    if (showBoardTheme) {
+        ChoiceDialog(
+            title = R.string.settings_board_theme,
+            onDismiss = { showBoardTheme = false },
+        ) {
+            BoardThemeChoices(
+                selected = ProAccess.effectiveTheme(boardTheme, isPro),
+                isPro = isPro,
+                onSelect = {
+                    viewModel.selectBoardTheme(it)
+                    showBoardTheme = false
+                },
+                onLocked = {
+                    showBoardTheme = false
+                    viewModel.selectBoardTheme(it, onLocked = onOpenPro)
+                },
+            )
         }
     }
 

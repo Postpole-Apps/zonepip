@@ -9,6 +9,8 @@ import com.postpole.zonepip.analytics.AnalyticsEvents
 import com.postpole.zonepip.analytics.AnalyticsParams
 import com.postpole.zonepip.billing.BillingRepository
 import com.postpole.zonepip.data.BackupRepository
+import com.postpole.zonepip.data.BoardTheme
+import com.postpole.zonepip.ui.pro.ProAccess
 import com.postpole.zonepip.data.InvalidBackupException
 import com.postpole.zonepip.data.RegionStyleMode
 import com.postpole.zonepip.data.SettingsRepository
@@ -54,6 +56,10 @@ class SettingsViewModel @Inject constructor(
     val regionStyle: StateFlow<RegionStyleMode> = settings.regionStyle
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RegionStyleMode.COLOURS_PATTERNS)
 
+    /** The saved board theme (kept even while Pro is not active; see [ProAccess.effectiveTheme]). */
+    val boardTheme: StateFlow<BoardTheme> = settings.boardTheme
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardTheme.DEFAULT)
+
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
     val dynamicColor: StateFlow<Boolean> = settings.dynamicColor
@@ -74,6 +80,22 @@ class SettingsViewModel @Inject constructor(
 
     fun setRegionStyle(mode: RegionStyleMode) {
         viewModelScope.launch { settings.setRegionStyle(mode) }
+    }
+
+    /**
+     * Applies [theme] only if it is unlocked. A locked theme is never applied: the tap is logged as
+     * `pro_feature_tap` and [onLocked] runs (the UI opens the Pro screen).
+     */
+    fun selectBoardTheme(theme: BoardTheme, onLocked: () -> Unit = {}) {
+        if (!ProAccess.isThemeUnlocked(theme, isPro.value)) {
+            analytics.logEvent(
+                AnalyticsEvents.PRO_FEATURE_TAP,
+                mapOf(AnalyticsParams.FEATURE_ID to ProAccess.featureId(theme)),
+            )
+            onLocked()
+            return
+        }
+        viewModelScope.launch { settings.setBoardTheme(theme) }
     }
 
     fun setThemeMode(mode: ThemeMode) {

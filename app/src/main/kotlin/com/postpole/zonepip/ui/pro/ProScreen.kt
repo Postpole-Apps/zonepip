@@ -67,7 +67,7 @@ fun ProScreen(onBack: () -> Unit, viewModel: ProViewModel = hiltViewModel()) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.pro_features_title), style = MaterialTheme.typography.titleLarge)
-            // Placeholder feature list: replace per app.
+            // The real Pro benefits: no ads, board themes, level packs. The price comes from Play Billing.
             listOf(R.string.pro_feature_1, R.string.pro_feature_2, R.string.pro_feature_3).forEach {
                 Text("• " + stringResource(it))
             }

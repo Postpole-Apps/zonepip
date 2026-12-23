@@ -17,6 +17,19 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** How board regions are told apart. */
 enum class RegionStyleMode { COLOURS, COLOURS_PATTERNS, PATTERNS_ONLY }
 
+/** Board colour set and marker shape. [CLASSIC] is the free default; the rest need Pro. */
+enum class BoardTheme(val isPro: Boolean) {
+    CLASSIC(false),
+    DUSK(true),
+    TIDE(true),
+    GROVE(true),
+    ;
+
+    companion object {
+        val DEFAULT = CLASSIC
+    }
+}
+
 /** Currency for [locale] (India -> INR), or USD if the locale has no country/currency. */
 fun defaultCurrencyFor(locale: Locale): String =
     try {
@@ -46,6 +59,14 @@ class SettingsRepository @Inject constructor(
             ?: RegionStyleMode.COLOURS_PATTERNS
     }
 
+    /**
+     * The theme the player picked. It is kept even if Pro is revoked (the UI only applies it while
+     * Pro is active), so buying again brings it back.
+     */
+    val boardTheme: Flow<BoardTheme> = dataStore.data.map { prefs ->
+        prefs.safe(BOARD_THEME)?.let { name -> BoardTheme.entries.firstOrNull { it.name == name } } ?: BoardTheme.DEFAULT
+    }
+
     /** Whether the first-run tutorial has been finished or skipped (default false). */
     val tutorialDone: Flow<Boolean> = dataStore.data.map { it.safe(TUTORIAL_DONE) ?: false }
 
@@ -72,6 +93,11 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setRegionStyle(mode: RegionStyleMode) {
         dataStore.edit { it[REGION_STYLE] = mode.name }
+    }
+
+    /** Stores the theme. Callers must check Pro first (see ProAccess); this just persists the choice. */
+    suspend fun setBoardTheme(theme: BoardTheme) {
+        dataStore.edit { it[BOARD_THEME] = theme.name }
     }
 
     suspend fun setTutorialDone(done: Boolean) {
@@ -109,6 +135,7 @@ class SettingsRepository @Inject constructor(
         val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val REGION_STYLE = stringPreferencesKey("region_style")
+        val BOARD_THEME = stringPreferencesKey("board_theme")
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
     }
 }
