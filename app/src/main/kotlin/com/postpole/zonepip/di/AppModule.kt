@@ -16,6 +16,7 @@ import com.postpole.zonepip.billing.BillingGateway
 import com.postpole.zonepip.billing.BillingRepository
 import com.postpole.zonepip.billing.PlayBillingGateway
 import com.postpole.zonepip.data.AppDatabase
+import com.postpole.zonepip.data.DeviceClock
 import com.postpole.zonepip.data.ItemDao
 import dagger.Module
 import dagger.Provides
@@ -25,6 +26,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.time.Clock
 import javax.inject.Singleton
 
 @Module
@@ -72,4 +74,7 @@ object AppModule {
     @Singleton
     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+
+    @Provides
+    fun provideClock(): Clock = DeviceClock
 }

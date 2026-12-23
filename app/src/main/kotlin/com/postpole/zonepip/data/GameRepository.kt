@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,7 +21,11 @@ data class SavedGame(val levelId: String, val board: String?)
 @Singleton
 class GameRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
+    clock: Clock = DeviceClock,
 ) {
+    /** Daily puzzle progress, kept in the same DataStore. */
+    val daily = DailyRepository(dataStore, clock)
+
     val completedLevels: Flow<Set<String>> = dataStore.data.map { (it.asMap()[COMPLETED] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet() }
 
     /** The level the player was last on, with its saved board if any. */
@@ -69,4 +76,11 @@ class GameRepository @Inject constructor(
         val CURRENT_BOARD = stringPreferencesKey("game_current_board")
         val COMPLETED = stringSetPreferencesKey("game_completed_levels")
     }
+}
+
+/** System clock that re-reads the device time zone on every call, so a zone change takes effect at once. */
+object DeviceClock : Clock() {
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+    override fun withZone(zone: ZoneId): Clock = system(zone)
+    override fun instant(): Instant = Instant.now()
 }

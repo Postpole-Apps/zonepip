@@ -138,7 +138,7 @@ fun GameContent(
             if (message != null) {
                 Text(stringResource(message), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
-            if (state.solved) ClearedCard(hasNext = state.hasNext, onNext = onNext)
+            if (state.solved) ClearedCard(hasNext = state.hasNext, daily = state.daily, onNext = onNext)
         }
     }
 }
@@ -178,16 +178,21 @@ private fun ActionButtons(state: GameUiState, onUndo: () -> Unit, onRestart: () 
 }
 
 @Composable
-private fun ClearedCard(hasNext: Boolean, onNext: () -> Unit) {
+private fun ClearedCard(hasNext: Boolean, daily: DailyStreaks?, onNext: () -> Unit) {
     // Live region: TalkBack announces the card ("Level cleared!" + message) when it appears.
     Card(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.game_cleared_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(if (daily != null) R.string.daily_cleared_title else R.string.game_cleared_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
             Text(stringResource(R.string.game_cleared_message))
-            if (hasNext) {
+            if (daily != null) {
+                Text(stringResource(R.string.daily_cleared_streaks, daily.current, daily.best))
+            } else if (hasNext) {
                 Button(onClick = onNext) { Text(stringResource(R.string.game_next_level)) }
             } else {
                 Text(stringResource(R.string.game_all_cleared))
