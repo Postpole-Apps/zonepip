@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.postpole.zonepip.analytics.Analytics
 import com.postpole.zonepip.analytics.AnalyticsEvents
 import com.postpole.zonepip.analytics.AnalyticsParams
+import com.postpole.zonepip.data.DailyProgress
 import com.postpole.zonepip.data.GameRepository
+import com.postpole.zonepip.engine.DailyPuzzle
+import java.time.LocalDate
 import com.postpole.zonepip.engine.Catalog
 import com.postpole.zonepip.engine.CatalogLevel
 import com.postpole.zonepip.engine.Cell
@@ -22,6 +25,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+/** Current and best daily streak, in days. */
+data class DailyStreaks(val current: Int, val best: Int)
+
 /** Everything the board UI needs for one frame. */
 data class GameUiState(
     val levelId: String,
@@ -37,6 +43,8 @@ data class GameUiState(
     val solved: Boolean,
     val hint: Hint?,
     val hasNext: Boolean,
+    /** Set for the daily level: the streaks to show (updated when it is cleared). */
+    val daily: DailyStreaks? = null,
 ) {
     fun stateAt(cell: Cell): CellState = cells[cell.row * size + cell.col]
     fun regionAt(cell: Cell): Int = regions[cell.row * size + cell.col]
@@ -63,6 +71,10 @@ class GameViewModel internal constructor(
     private var current: CatalogLevel? = null
     private var hint: Hint? = null
 
+    /** Date of the open daily level, null for catalog levels. */
+    private var dailyDate: LocalDate? = null
+    private var streaks: DailyStreaks? = null
+
     // Per-level play stats for analytics; reset whenever a level is opened.
     private var startedAtMs = 0L
     private var hintsUsed = 0
@@ -72,6 +84,12 @@ class GameViewModel internal constructor(
     init {
         viewModelScope.launch {
             val saved = repo.current()
+            val savedDaily = saved?.levelId?.let(DailyPuzzle::dateOf)
+            if (savedDaily != null && savedDaily == repo.daily.today()) {
+                // Today's daily game: resume its autosave. A daily from an earlier date is dropped.
+                openDaily(savedDaily, saved.board, announce = false)
+                return@launch
+            }
             val done = repo.completedLevels.first()
             val id = saved?.levelId?.takeIf { it in Catalog.orderedIds }
                 ?: Catalog.orderedIds.firstOrNull { it !in done }
@@ -81,19 +99,24 @@ class GameViewModel internal constructor(
         }
     }
 
+    private suspend fun openDaily(date: LocalDate, encodedBoard: String?, announce: Boolean) {
+        val daily = withContext(Dispatchers.Default) { DailyPuzzle.generate(date) }
+        val level = CatalogLevel(daily.id, "Daily", null, daily.level)
+        dailyDate = date
+        begin(level, encodedBoard)
+        if (announce) {
+            analytics.logEvent(
+                AnalyticsEvents.DAILY_START,
+                mapOf(AnalyticsParams.LEVEL_ID to level.id, AnalyticsParams.SIZE to level.level.size),
+            )
+        }
+    }
+
     /** [announce] is false when resuming an autosaved game, so `level_start` isn't logged twice. */
     private suspend fun open(id: String, encodedBoard: String?, announce: Boolean) {
         val level = withContext(Dispatchers.Default) { Catalog.byId(id) } ?: return
-        val restored = encodedBoard?.let { GameBoard.decode(level.level, it) }?.takeUnless { it.isSolved() }
-        current = level
-        board = restored ?: GameBoard(level.level)
-        hint = null
-        startedAtMs = nowMs()
-        hintsUsed = 0
-        undoCount = 0
-        cleared = false
-        repo.setCurrent(id)
-        publish()
+        dailyDate = null
+        begin(level, encodedBoard)
         if (announce) {
             analytics.logEvent(
                 AnalyticsEvents.LEVEL_START,
@@ -105,6 +128,22 @@ class GameViewModel internal constructor(
             )
         }
     }
+
+    private suspend fun begin(level: CatalogLevel, encodedBoard: String?) {
+        val restored = encodedBoard?.let { GameBoard.decode(level.level, it) }?.takeUnless { it.isSolved() }
+        current = level
+        board = restored ?: GameBoard(level.level)
+        hint = null
+        startedAtMs = nowMs()
+        hintsUsed = 0
+        undoCount = 0
+        cleared = false
+        streaks = dailyDate?.let { streaksFor(repo.daily.current(), it) }
+        repo.setCurrent(level.id)
+        publish()
+    }
+
+    private fun streaksFor(p: DailyProgress, today: LocalDate) = DailyStreaks(p.currentStreak(today), p.best)
 
     private fun secondsPlayed(): Long = ((nowMs() - startedAtMs) / 1000).coerceAtLeast(0)
 
@@ -170,21 +209,40 @@ class GameViewModel internal constructor(
         hint = null
         publish()
         val level = current ?: return
+        val date = dailyDate
         if (b.isSolved()) {
             cleared = true
-            analytics.logEvent(
-                AnalyticsEvents.LEVEL_COMPLETE,
-                mapOf(
-                    AnalyticsParams.LEVEL_ID to level.id,
-                    AnalyticsParams.SECONDS to secondsPlayed(),
-                    AnalyticsParams.HINTS_USED to hintsUsed,
-                    AnalyticsParams.UNDO_COUNT to undoCount,
-                ),
-            )
+            if (date == null) {
+                analytics.logEvent(
+                    AnalyticsEvents.LEVEL_COMPLETE,
+                    mapOf(
+                        AnalyticsParams.LEVEL_ID to level.id,
+                        AnalyticsParams.SECONDS to secondsPlayed(),
+                        AnalyticsParams.HINTS_USED to hintsUsed,
+                        AnalyticsParams.UNDO_COUNT to undoCount,
+                    ),
+                )
+            }
         }
         viewModelScope.launch {
             if (b.isSolved()) {
-                repo.markCompleted(level.id)
+                if (date == null) {
+                    repo.markCompleted(level.id)
+                } else {
+                    val progress = repo.daily.markCleared(date)
+                    repo.clearBoard()
+                    val s = streaksFor(progress, date)
+                    streaks = s
+                    publish()
+                    analytics.logEvent(
+                        AnalyticsEvents.DAILY_COMPLETE,
+                        mapOf(
+                            AnalyticsParams.LEVEL_ID to level.id,
+                            AnalyticsParams.SECONDS to secondsPlayed(),
+                            AnalyticsParams.STREAK to s.current,
+                        ),
+                    )
+                }
             } else {
                 repo.saveBoard(level.id, b.encode())
             }
@@ -213,7 +271,8 @@ class GameViewModel internal constructor(
             canUndo = b.canUndo,
             solved = b.isSolved(),
             hint = hint,
-            hasNext = Catalog.nextId(level.id) != null,
+            hasNext = dailyDate == null && Catalog.nextId(level.id) != null,
+            daily = streaks,
         )
     }
 }

@@ -9,6 +9,13 @@
     <string name="levels_status_current">current</string>
     <string name="levels_status_locked">locked</string>
     <string name="levels_cell_cd">Level %1$d, %2$s</string>
+    <string name="daily_title">Daily</string>
+    <string name="daily_size">%1$d by %1$d</string>
+    <string name="daily_status_open">today\'s puzzle is waiting</string>
+    <string name="daily_status_cleared">cleared today</string>
+    <string name="daily_streaks">Streak: %1$d · Best: %2$d</string>
+    <string name="daily_cleared_title">Daily cleared!</string>
+    <string name="daily_cleared_streaks">Current streak: %1$d. Best streak: %2$d.</string>
     <string name="game_loading">Loading level…</string>
     <string name="game_undo">Undo</string>
     <string name="game_restart">Restart</string>

@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,6 +53,7 @@ fun LevelsScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
+            state.daily?.let { DailyCard(it) { viewModel.openDaily(onOpenGame) } }
             Button(
                 onClick = { viewModel.continueGame(onOpenGame) },
                 modifier = Modifier.fillMaxWidth(),
@@ -65,6 +68,28 @@ fun LevelsScreen(
                     LevelCell(entry) { viewModel.open(entry.id, onOpenGame) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DailyCard(daily: DailyCardState, onClick: () -> Unit) {
+    val status = stringResource(if (daily.clearedToday) R.string.daily_status_cleared else R.string.daily_status_open)
+    val streaks = stringResource(R.string.daily_streaks, daily.streak, daily.best)
+    val title = stringResource(R.string.daily_title)
+    val size = stringResource(R.string.daily_size, daily.size)
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$title, $size, $status. $streaks" },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text("$size · $status", style = MaterialTheme.typography.bodyMedium)
+            Text(streaks, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

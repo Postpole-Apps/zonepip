@@ -20,6 +20,8 @@ object AnalyticsEvents {
     const val TUTORIAL_STEP = "tutorial_step"
     const val TUTORIAL_COMPLETE = "tutorial_complete"
     const val TUTORIAL_SKIP = "tutorial_skip"
+    const val DAILY_START = "daily_start"
+    const val DAILY_COMPLETE = "daily_complete"
 }
 
 object AnalyticsParams {
@@ -36,6 +38,7 @@ object AnalyticsParams {
     const val HINTS_USED = "hints_used"
     const val UNDO_COUNT = "undo_count"
     const val STEP_INDEX = "index"
+    const val STREAK = "streak"
 }
 
 /**
