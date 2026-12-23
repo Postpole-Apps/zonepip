@@ -22,6 +22,8 @@ object AnalyticsEvents {
     const val TUTORIAL_SKIP = "tutorial_skip"
     const val DAILY_START = "daily_start"
     const val DAILY_COMPLETE = "daily_complete"
+    const val STATS_VIEW = "stats_view"
+    const val ACHIEVEMENT_UNLOCKED = "achievement_unlocked"
 }
 
 object AnalyticsParams {

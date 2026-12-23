@@ -28,6 +28,7 @@ import com.postpole.zonepip.ui.levels.LevelsScreen
 import com.postpole.zonepip.ui.howto.HowToPlayScreen
 import com.postpole.zonepip.ui.pro.ProScreen
 import com.postpole.zonepip.ui.settings.SettingsScreen
+import com.postpole.zonepip.ui.stats.StatsScreen
 
 object Routes {
     const val LEVELS = "levels"
@@ -35,6 +36,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val PRO = "pro"
     const val HOW_TO_PLAY = "how_to_play"
+    const val STATS = "stats"
 }
 
 private data class TopLevelDestination(val route: String, val labelRes: Int, val icon: ImageVector)
@@ -92,8 +94,10 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, onReplayTutorial: () -> Unit = {
                             launchSingleTop = true
                         }
                     },
+                    onOpenStats = { navController.navigate(Routes.STATS) },
                 )
             }
+            composable(Routes.STATS) { StatsScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.GAME) { GameScreen() }
             composable(Routes.SETTINGS) {
                 SettingsScreen(

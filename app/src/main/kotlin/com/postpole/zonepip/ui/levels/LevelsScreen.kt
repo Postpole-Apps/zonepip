@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,13 +39,19 @@ import com.postpole.zonepip.ads.AdsViewModel
 @Composable
 fun LevelsScreen(
     onOpenGame: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
     viewModel: LevelsViewModel = hiltViewModel(),
     ads: AdsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val showAds by ads.showAds.collectAsStateWithLifecycle()
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_levels)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_levels)) },
+                actions = { TextButton(onClick = onOpenStats) { Text(stringResource(R.string.stats_open)) } },
+            )
+        },
         bottomBar = { if (showAds) ads.Banner() },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {

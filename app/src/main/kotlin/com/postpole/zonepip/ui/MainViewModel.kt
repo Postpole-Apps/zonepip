@@ -43,5 +43,6 @@ class MainViewModel @Inject constructor(
     fun onScreen(route: String) {
         analytics.logScreenView(route)
         if (route == Routes.PRO) analytics.logEvent(AnalyticsEvents.PRO_SCREEN_VIEW)
+        if (route == Routes.STATS) analytics.logEvent(AnalyticsEvents.STATS_VIEW)
     }
 }

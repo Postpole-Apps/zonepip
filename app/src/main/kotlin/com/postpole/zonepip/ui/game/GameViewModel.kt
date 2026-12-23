@@ -8,6 +8,7 @@ import com.postpole.zonepip.analytics.AnalyticsParams
 import com.postpole.zonepip.data.DailyProgress
 import com.postpole.zonepip.data.GameRepository
 import com.postpole.zonepip.engine.DailyPuzzle
+import com.postpole.zonepip.stats.LevelResult
 import java.time.LocalDate
 import com.postpole.zonepip.engine.Catalog
 import com.postpole.zonepip.engine.CatalogLevel
@@ -224,10 +225,13 @@ class GameViewModel internal constructor(
                 )
             }
         }
+        val seconds = secondsPlayed()
+        val hints = hintsUsed
+        val undos = undoCount
         viewModelScope.launch {
             if (b.isSolved()) {
                 if (date == null) {
-                    repo.markCompleted(level.id)
+                    repo.markCompleted(level.id, LevelResult(level.id, b.level.size, seconds, hints, undos))
                 } else {
                     val progress = repo.daily.markCleared(date)
                     repo.clearBoard()

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.postpole.zonepip.stats.LevelResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -54,10 +55,29 @@ class GameRepository @Inject constructor(
         dataStore.edit { it.remove(CURRENT_BOARD) }
     }
 
-    suspend fun markCompleted(levelId: String) {
+    /**
+     * Cleared levels with whatever play details were recorded (first clear only). Levels cleared
+     * before details were recorded appear with just an id. Details of levels no longer in the
+     * cleared set (e.g. after a restore) are ignored.
+     */
+    val results: Flow<List<LevelResult>> = dataStore.data.map { prefs ->
+        val done = (prefs.asMap()[COMPLETED] as? Set<*>)?.filterIsInstance<String>().orEmpty()
+        val details = (prefs.asMap()[RESULTS] as? Set<*>)?.filterIsInstance<String>().orEmpty()
+            .mapNotNull(::parseResult).associateBy { it.levelId }
+        done.sorted().map { details[it] ?: LevelResult(it) }
+    }
+
+    /** Marks [levelId] cleared; [details] (size, time, hints, undos) is kept if none was recorded yet. */
+    suspend fun markCompleted(levelId: String, details: LevelResult? = null) {
         dataStore.edit {
             val done = (it.asMap()[COMPLETED] as? Set<*>)?.filterIsInstance<String>().orEmpty().toSet()
             it[COMPLETED] = done + levelId
+            if (details != null) {
+                val old = (it.asMap()[RESULTS] as? Set<*>)?.filterIsInstance<String>().orEmpty().toSet()
+                if (old.none { r -> r.substringBefore("|") == levelId }) {
+                    it[RESULTS] = old + encodeResult(details.copy(levelId = levelId))
+                }
+            }
             it.remove(CURRENT_BOARD)
         }
     }
@@ -75,6 +95,16 @@ class GameRepository @Inject constructor(
         val CURRENT_LEVEL = stringPreferencesKey("game_current_level")
         val CURRENT_BOARD = stringPreferencesKey("game_current_board")
         val COMPLETED = stringSetPreferencesKey("game_completed_levels")
+        val RESULTS = stringSetPreferencesKey("game_level_results")
+
+        fun encodeResult(r: LevelResult) =
+            listOf(r.levelId, r.size, r.seconds, r.hints, r.undos).joinToString("|") { it?.toString() ?: "" }
+
+        fun parseResult(s: String): LevelResult? {
+            val p = s.split("|")
+            if (p.size != 5 || p[0].isEmpty()) return null
+            return LevelResult(p[0], p[1].toIntOrNull(), p[2].toLongOrNull(), p[3].toIntOrNull(), p[4].toIntOrNull())
+        }
     }
 }
 
