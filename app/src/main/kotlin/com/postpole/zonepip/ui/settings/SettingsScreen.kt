@@ -59,6 +59,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenPro: () -> Unit,
     onOpenHowToPlay: () -> Unit = {},
+    onReplayTutorial: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     support: SupportViewModel = hiltViewModel(),
 ) {
@@ -118,6 +119,10 @@ fun SettingsScreen(
             ListItem(
                 headlineContent = { Text(stringResource(R.string.how_to_play_title)) },
                 modifier = Modifier.clickable(onClick = onOpenHowToPlay),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_replay_tutorial)) },
+                modifier = Modifier.clickable(onClick = onReplayTutorial),
             )
             HorizontalDivider()
 

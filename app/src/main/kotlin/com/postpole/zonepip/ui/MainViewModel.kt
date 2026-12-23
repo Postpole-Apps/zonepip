@@ -7,6 +7,7 @@ import com.postpole.zonepip.analytics.AnalyticsEvents
 import com.postpole.zonepip.data.SettingsRepository
 import com.postpole.zonepip.data.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -24,6 +25,20 @@ class MainViewModel @Inject constructor(
 
     val theme: StateFlow<ThemeState> = combine(settings.themeMode, settings.dynamicColor, ::ThemeState)
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeState())
+
+    private val replay = MutableStateFlow(false)
+
+    /** True while the tutorial should show: first launch (flag unset) or a replay; null while loading. */
+    val showTutorial: StateFlow<Boolean?> = combine(settings.tutorialDone, replay) { done, r -> !done || r }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun replayTutorial() {
+        replay.value = true
+    }
+
+    fun tutorialExited() {
+        replay.value = false
+    }
 
     fun onScreen(route: String) {
         analytics.logScreenView(route)

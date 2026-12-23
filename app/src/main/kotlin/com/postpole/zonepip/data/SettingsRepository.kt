@@ -46,6 +46,9 @@ class SettingsRepository @Inject constructor(
             ?: RegionStyleMode.COLOURS_PATTERNS
     }
 
+    /** Whether the first-run tutorial has been finished or skipped (default false). */
+    val tutorialDone: Flow<Boolean> = dataStore.data.map { it.safe(TUTORIAL_DONE) ?: false }
+
     val themeMode: Flow<ThemeMode> =dataStore.data.map { prefs ->
         prefs.safe(THEME_MODE)?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM
     }
@@ -69,6 +72,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setRegionStyle(mode: RegionStyleMode) {
         dataStore.edit { it[REGION_STYLE] = mode.name }
+    }
+
+    suspend fun setTutorialDone(done: Boolean) {
+        dataStore.edit { it[TUTORIAL_DONE] = done }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -99,6 +106,7 @@ class SettingsRepository @Inject constructor(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val SOUND = booleanPreferencesKey("sound_enabled")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val REGION_STYLE = stringPreferencesKey("region_style")
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
