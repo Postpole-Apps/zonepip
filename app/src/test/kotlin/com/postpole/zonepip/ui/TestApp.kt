@@ -63,7 +63,7 @@ private class NoAds : AdGateway {
  * The whole app wired on the JVM: real repositories over temp-file DataStores and an in-memory Room
  * database, with no-op billing, ads and analytics. No Hilt, Firebase or Play Billing.
  */
-class TestApp(context: Context, folder: File) : AutoCloseable {
+class TestApp(context: Context, private val folder: File) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun store(name: String): DataStore<Preferences> =

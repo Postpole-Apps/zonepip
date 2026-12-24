@@ -132,7 +132,8 @@ class AppNavHostTest {
         assertOnStats()
         assertBottomBar(visible = false)
 
-        composeRule.onNode(clickable(string(R.string.back))).performClick()
+        // Stats uses an icon back button (content description), unlike the text buttons elsewhere.
+        composeRule.onNode(hasContentDescription(string(R.string.back)) and hasClickAction()).performClick()
         composeRule.waitForIdle()
         assertOnLevels()
         assertBottomBar(visible = true)
