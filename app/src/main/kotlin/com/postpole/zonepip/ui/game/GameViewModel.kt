@@ -7,6 +7,7 @@ import com.postpole.zonepip.analytics.AnalyticsEvents
 import com.postpole.zonepip.analytics.AnalyticsParams
 import com.postpole.zonepip.billing.BillingRepository
 import com.postpole.zonepip.data.DailyProgress
+import com.postpole.zonepip.nudge.ProNudgeRepository
 import com.postpole.zonepip.ui.pro.ProAccess
 import kotlinx.coroutines.withTimeoutOrNull
 import com.postpole.zonepip.data.GameRepository
@@ -60,6 +61,8 @@ data class GameUiState(
     val startedAtMs: Long = 0L,
     /** When the level was cleared (ms), or null while it is being played. */
     val endedAtMs: Long? = null,
+    /** True while the cleared card carries a Pro nudge. */
+    val showProNudge: Boolean = false,
 ) {
     fun stateAt(cell: Cell): CellState = cells[cell.row * size + cell.col]
     fun regionAt(cell: Cell): Int = regions[cell.row * size + cell.col]
@@ -80,14 +83,22 @@ class GameViewModel internal constructor(
     /** Clock for play time; replaced in tests. */
     private val nowMs: () -> Long,
     assistSettings: Flow<AssistSettings> = flowOf(AssistSettings()),
+    /** Null in tests that don't exercise Pro nudges. */
+    private val nudges: ProNudgeRepository? = null,
 ) : ViewModel() {
 
     @Inject
-    constructor(repo: GameRepository, analytics: Analytics, billing: BillingRepository, settings: SettingsRepository) :
-        this(
-            repo, analytics, billing.isPro, System::currentTimeMillis,
-            combine(settings.autoCross, settings.highlightMistakes, ::AssistSettings),
-        )
+    constructor(
+        repo: GameRepository,
+        analytics: Analytics,
+        billing: BillingRepository,
+        settings: SettingsRepository,
+        nudges: ProNudgeRepository,
+    ) : this(
+        repo, analytics, billing.isPro, System::currentTimeMillis,
+        combine(settings.autoCross, settings.highlightMistakes, ::AssistSettings),
+        nudges,
+    )
 
     internal constructor(repo: GameRepository, analytics: Analytics, billing: BillingRepository) :
         this(repo, analytics, billing.isPro, System::currentTimeMillis)
@@ -122,10 +133,14 @@ class GameViewModel internal constructor(
     private var cleared = false
     private var endedAtMs: Long? = null
 
+    /** Whether the card of the level just cleared carries the nudge. Hidden at once if Pro arrives. */
+    private var nudgeOnCard = false
+
     /** Latest assist switches; a change re-publishes the open board immediately. */
     private var assist = AssistSettings()
 
     init {
+        viewModelScope.launch { isPro.collect { publish() } }
         viewModelScope.launch {
             assistSettings.collect {
                 assist = it
@@ -200,6 +215,7 @@ class GameViewModel internal constructor(
         undoCount = 0
         cleared = false
         endedAtMs = null
+        nudgeOnCard = false
         streaks = dailyDate?.let { streaksFor(repo.daily.current(), it) }
         repo.setCurrent(level.id)
         publish()
@@ -259,6 +275,36 @@ class GameViewModel internal constructor(
         }
     }
 
+    /** "See Pro" on the nudge. The caller navigates to the Pro screen. */
+    fun onNudgeSeePro() = closeNudge(ACTION_SEE_PRO)
+
+    /** "Not now" on the nudge: no further nudge for 14 days. */
+    fun onNudgeDismiss() {
+        if (!closeNudge(ACTION_DISMISS)) return
+        val n = nudges ?: return
+        viewModelScope.launch { n.onDismissed() }
+    }
+
+    private fun closeNudge(action: String): Boolean {
+        if (!nudgeOnCard) return false
+        nudgeOnCard = false
+        analytics.logEvent(AnalyticsEvents.PRO_NUDGE_TAP, mapOf(AnalyticsParams.ACTION to action))
+        publish()
+        return true
+    }
+
+    /** Called once per clear, after the clear is saved: decides, records and shows the nudge. */
+    private suspend fun maybeNudge(level: CatalogLevel, daily: Boolean) {
+        val n = nudges ?: return
+        val tutorial = !daily && Catalog.tutorial.any { it.id == level.id }
+        val total = repo.completedLevels.first().size
+        if (n.onLevelCleared(isPro.value, tutorial, total) && current?.id == level.id) {
+            nudgeOnCard = true
+            analytics.logEvent(AnalyticsEvents.PRO_NUDGE_SHOWN)
+            publish()
+        }
+    }
+
     fun nextLevel() {
         val id = nextPlayableId() ?: return
         viewModelScope.launch { open(id, null, announce = true) }
@@ -298,6 +344,7 @@ class GameViewModel internal constructor(
             if (b.isSolved()) {
                 if (date == null) {
                     repo.markCompleted(level.id, LevelResult(level.id, b.level.size, seconds, hints, undos))
+                    maybeNudge(level, daily = false)
                 } else {
                     val progress = repo.daily.markCleared(date)
                     repo.clearBoard()
@@ -312,6 +359,7 @@ class GameViewModel internal constructor(
                             AnalyticsParams.STREAK to s.current,
                         ),
                     )
+                    maybeNudge(level, daily = true)
                 }
             } else {
                 repo.saveBoard(level.id, b.encode())
@@ -346,6 +394,7 @@ class GameViewModel internal constructor(
             blockedCells = if (assist.autoCross) ruledOut(b) else emptySet(),
             startedAtMs = startedAtMs,
             endedAtMs = endedAtMs,
+            showProNudge = nudgeOnCard && b.isSolved() && !isPro.value,
         )
     }
 
@@ -370,5 +419,7 @@ class GameViewModel internal constructor(
 
     private companion object {
         const val PRO_WAIT_MS = 2_000L
+        const val ACTION_SEE_PRO = "see_pro"
+        const val ACTION_DISMISS = "dismiss"
     }
 }

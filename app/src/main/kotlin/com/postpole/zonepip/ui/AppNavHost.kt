@@ -55,7 +55,7 @@ class AppScreens(
     val levels: @Composable (onOpenGame: () -> Unit, onOpenStats: () -> Unit, onOpenPro: () -> Unit) -> Unit =
         { onOpenGame, onOpenStats, onOpenPro -> LevelsScreen(onOpenGame, onOpenStats, onOpenPro) },
     val stats: @Composable (onBack: () -> Unit) -> Unit = { onBack -> StatsScreen(onBack) },
-    val game: @Composable () -> Unit = { GameScreen() },
+    val game: @Composable (onOpenPro: () -> Unit) -> Unit = { onOpenPro -> GameScreen(onOpenPro = onOpenPro) },
     val settings: @Composable (
         onBack: () -> Unit,
         onOpenPro: () -> Unit,
@@ -124,7 +124,7 @@ fun AppNavHost(
                 )
             }
             composable(Routes.STATS) { screens.stats { navController.popBackStack() } }
-            composable(Routes.GAME) { screens.game() }
+            composable(Routes.GAME) { screens.game { navController.navigate(Routes.PRO) } }
             composable(Routes.SETTINGS) {
                 screens.settings(
                     { navController.popBackStack() },

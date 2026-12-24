@@ -95,7 +95,7 @@ class TestApp(context: Context, private val folder: File) : AutoCloseable {
             val vm = remember { StatsViewModel(stats) }
             StatsScreen(onBack, vm)
         },
-        game = { GameScreenWithFakes() },
+        game = { onOpenPro -> GameScreenWithFakes(onOpenPro) },
         settings = { onBack, onOpenPro, onOpenHowToPlay, onReplayTutorial ->
             val vm = remember { SettingsViewModel(billing, settings, BackupRepository(db), NoOpAnalytics) }
             val support = remember { SupportViewModel(games) }
@@ -109,11 +109,11 @@ class TestApp(context: Context, private val folder: File) : AutoCloseable {
     )
 
     @Composable
-    fun GameScreenWithFakes() {
+    fun GameScreenWithFakes(onOpenPro: () -> Unit = {}) {
         val vm = remember { gameViewModel() }
         val feedback = remember { FeedbackViewModel(settings, billing) }
         val adsVm = remember { AdsViewModel(ads) }
-        GameScreen(vm, feedback, adsVm)
+        GameScreen(vm, feedback, adsVm, onOpenPro)
     }
 
     override fun close() {

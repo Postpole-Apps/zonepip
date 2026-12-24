@@ -28,6 +28,9 @@
     <string name="game_cleared_title">Level cleared!</string>
     <string name="game_cleared_message">Nice work. Every row, column and region has exactly one marker.</string>
     <string name="game_next_level">Next level</string>
+    <string name="pro_nudge_message">Enjoying Zonepip? Pro adds board themes and Large and Expert packs.</string>
+    <string name="pro_nudge_see_pro">See Pro</string>
+    <string name="pro_nudge_not_now">Not now</string>
     <string name="game_all_cleared">You\'ve cleared every level for now.</string>
     <string name="game_board_cd">%1$s, %2$d by %2$d board</string>
     <string name="game_cell_cd">Row %1$d, column %2$d, region %3$s, %4$s</string>

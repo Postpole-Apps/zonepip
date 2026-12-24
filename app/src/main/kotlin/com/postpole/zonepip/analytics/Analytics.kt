@@ -26,6 +26,8 @@ object AnalyticsEvents {
     const val ACHIEVEMENT_UNLOCKED = "achievement_unlocked"
     const val PRO_FEATURE_TAP = "pro_feature_tap"
     const val ASSIST_CHANGED = "assist_changed"
+    const val PRO_NUDGE_SHOWN = "pro_nudge_shown"
+    const val PRO_NUDGE_TAP = "pro_nudge_tap"
 }
 
 object AnalyticsParams {
@@ -46,6 +48,7 @@ object AnalyticsParams {
     const val FEATURE_ID = "feature_id"
     const val OPTION = "option"
     const val ENABLED = "enabled"
+    const val ACTION = "action"
 }
 
 /**

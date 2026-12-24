@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +78,7 @@ fun GameScreen(
     viewModel: GameViewModel = hiltViewModel(),
     feedback: FeedbackViewModel = hiltViewModel(),
     ads: AdsViewModel = hiltViewModel(),
+    onOpenPro: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sound by feedback.soundEnabled.collectAsStateWithLifecycle()
@@ -101,6 +103,11 @@ fun GameScreen(
         onRestart = viewModel::restart,
         onHint = viewModel::showHint,
         onNext = viewModel::nextLevel,
+        onNudgeSeePro = {
+            viewModel.onNudgeSeePro()
+            onOpenPro()
+        },
+        onNudgeDismiss = viewModel::onNudgeDismiss,
     )
 }
 
@@ -120,6 +127,8 @@ fun GameContent(
     boardTheme: BoardTheme = BoardTheme.DEFAULT,
     showTimer: Boolean = true,
     banner: (@Composable () -> Unit)? = null,
+    onNudgeSeePro: () -> Unit = {},
+    onNudgeDismiss: () -> Unit = {},
 ) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(state?.title ?: stringResource(R.string.nav_game)) }) },
@@ -149,7 +158,16 @@ fun GameContent(
             if (message != null) {
                 Text(stringResource(message), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
-            if (state.solved) ClearedCard(hasNext = state.hasNext, daily = state.daily, onNext = onNext)
+            if (state.solved) {
+                ClearedCard(
+                    hasNext = state.hasNext,
+                    daily = state.daily,
+                    onNext = onNext,
+                    showProNudge = state.showProNudge,
+                    onNudgeSeePro = onNudgeSeePro,
+                    onNudgeDismiss = onNudgeDismiss,
+                )
+            }
         }
     }
 }
@@ -205,7 +223,14 @@ private fun ActionButtons(state: GameUiState, onUndo: () -> Unit, onRestart: () 
 }
 
 @Composable
-private fun ClearedCard(hasNext: Boolean, daily: DailyStreaks?, onNext: () -> Unit) {
+private fun ClearedCard(
+    hasNext: Boolean,
+    daily: DailyStreaks?,
+    onNext: () -> Unit,
+    showProNudge: Boolean,
+    onNudgeSeePro: () -> Unit,
+    onNudgeDismiss: () -> Unit,
+) {
     // Live region: TalkBack announces the card ("Level cleared!" + message) when it appears.
     Card(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -223,6 +248,14 @@ private fun ClearedCard(hasNext: Boolean, daily: DailyStreaks?, onNext: () -> Un
                 Button(onClick = onNext) { Text(stringResource(R.string.game_next_level)) }
             } else {
                 Text(stringResource(R.string.game_all_cleared))
+            }
+            if (showProNudge) {
+                Text(stringResource(R.string.pro_nudge_message), style = MaterialTheme.typography.bodyMedium)
+                // Stacked so neither label clips at large font scales.
+                Column {
+                    TextButton(onClick = onNudgeSeePro) { Text(stringResource(R.string.pro_nudge_see_pro)) }
+                    TextButton(onClick = onNudgeDismiss) { Text(stringResource(R.string.pro_nudge_not_now)) }
+                }
             }
         }
     }
