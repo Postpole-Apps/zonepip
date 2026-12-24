@@ -5,7 +5,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.postpole.zonepip.analytics.Analytics
+import com.postpole.zonepip.analytics.NoOpAnalytics
+import com.postpole.zonepip.engine.Catalog
+import com.postpole.zonepip.engine.DailyPuzzle
+import com.postpole.zonepip.engine.GameBoard
 import com.postpole.zonepip.stats.LevelResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -23,6 +31,7 @@ data class SavedGame(val levelId: String, val board: String?)
 class GameRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     clock: Clock = DeviceClock,
+    private val analytics: Analytics = NoOpAnalytics,
 ) {
     /** Daily puzzle progress, kept in the same DataStore. */
     val daily = DailyRepository(dataStore, clock)
@@ -32,8 +41,53 @@ class GameRepository @Inject constructor(
     /** The level the player was last on, with its saved board if any. */
     suspend fun current(): SavedGame? {
         val prefs = dataStore.data.first().asMap()
-        val id = prefs[CURRENT_LEVEL] as? String ?: return null
-        return SavedGame(id, prefs[CURRENT_BOARD] as? String)
+        val id = prefs[CURRENT_LEVEL] as? String
+        val board = prefs[CURRENT_BOARD] as? String
+        if (id == null) {
+            // A board without a level can never be restored.
+            if (prefs.containsKey(CURRENT_BOARD)) dropAutosave("Autosave had a board but no level")
+            return null
+        }
+        if (!prefs.containsKey(CURRENT_BOARD)) {
+            return if (isKnownLevel(id)) SavedGame(id, null) else dropAutosave("Autosave level id is unknown")
+        }
+        val problem = try {
+            validate(id, board)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            "Autosave could not be checked: ${e.message}"
+        }
+        return if (problem == null) SavedGame(id, board) else dropAutosave(problem)
+    }
+
+    private fun isKnownLevel(id: String): Boolean = id in Catalog.allIds || DailyPuzzle.dateOf(id) != null
+
+    /** Null when the autosave fits its level, otherwise what is wrong with it. */
+    private suspend fun validate(id: String, board: String?): String? {
+        if (!isKnownLevel(id)) return "Autosave level id is unknown"
+        if (board == null) return "Autosave board is not a string"
+        val level = withContext(Dispatchers.Default) {
+            val date = DailyPuzzle.dateOf(id)
+            if (date != null) DailyPuzzle.generate(date).level else Catalog.byId(id)?.level
+        } ?: return "Autosave level id is unknown"
+        return if (GameBoard.decode(level, board) == null) "Autosave board does not match its level" else null
+    }
+
+    /** Records [reason] once, clears both autosave keys and returns null so the caller opens fresh. */
+    private suspend fun dropAutosave(reason: String): SavedGame? {
+        analytics.recordNonFatal(StoredDataException(reason))
+        try {
+            dataStore.edit {
+                it.remove(CURRENT_BOARD)
+                it.remove(CURRENT_LEVEL)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Could not clear it; the next start tries again. Never throw to the UI.
+        }
+        return null
     }
 
     /** Makes [levelId] the current level, dropping any saved board for a different level. */

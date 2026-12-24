@@ -65,6 +65,8 @@ fun HomeScreen(
     LaunchedEffect(viewModel, snackbarHostState) {
         viewModel.events.collect { event ->
             when (event) {
+                HomeEvent.DatabaseError ->
+                    launch { snackbarHostState.showSnackbar(context.getString(R.string.backup_export_failed)) }
                 is HomeEvent.Deleted -> {
                     // A new delete replaces the visible snackbar; only the latest is undoable.
                     snackbarHostState.currentSnackbarData?.dismiss()
