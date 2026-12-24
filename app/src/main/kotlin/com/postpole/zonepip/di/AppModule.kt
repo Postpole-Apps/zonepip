@@ -2,7 +2,6 @@ package com.postpole.zonepip.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
@@ -17,6 +16,7 @@ import com.postpole.zonepip.billing.BillingRepository
 import com.postpole.zonepip.billing.PlayBillingGateway
 import com.postpole.zonepip.data.AppDatabase
 import com.postpole.zonepip.data.DeviceClock
+import com.postpole.zonepip.data.createSafeDataStore
 import com.postpole.zonepip.data.ItemDao
 import dagger.Module
 import dagger.Provides
@@ -72,8 +72,8 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+    fun provideDataStore(@ApplicationContext context: Context, analytics: Analytics): DataStore<Preferences> =
+        createSafeDataStore(analytics) { context.preferencesDataStoreFile("settings") }
 
     @Provides
     fun provideClock(): Clock = DeviceClock
