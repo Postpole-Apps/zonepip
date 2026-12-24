@@ -1,6 +1,7 @@
 package com.postpole.zonepip.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -67,6 +68,57 @@ class SettingsRepositoryTest {
         assertFalse(repo.hapticsEnabled.first())
         repo.setSoundEnabled(true)
         assertTrue(repo.soundEnabled.first())
+    }
+
+    @Test
+    fun assistDefaultsForNewInstall() = runTest {
+        val repo = SettingsRepository(newStore())
+        assertTrue(repo.autoCross.first())
+        assertTrue(repo.highlightMistakes.first())
+        assertTrue(repo.showTimer.first())
+    }
+
+    @Test
+    fun existingPlayerWhoFinishedTutorialGetsAutoCrossOff() = runTest {
+        val store = newStore()
+        // State written by an older version: tutorial finished, no assist keys.
+        store.edit { it[booleanPreferencesKey("tutorial_done")] = true }
+        val repo = SettingsRepository(store)
+        assertFalse(repo.autoCross.first())
+        assertTrue(repo.highlightMistakes.first())
+        assertTrue(repo.showTimer.first())
+        // Replaying the tutorial must not flip it on.
+        repo.setTutorialDone(true)
+        assertFalse(repo.autoCross.first())
+    }
+
+    @Test
+    fun newInstallKeepsAutoCrossOnAfterFinishingTutorial() = runTest {
+        val repo = SettingsRepository(newStore())
+        assertTrue(repo.autoCross.first())
+        repo.setTutorialDone(true)
+        assertTrue(repo.autoCross.first())
+    }
+
+    @Test
+    fun assistSwitchesPersistIndependently() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val first = SettingsRepository(openStore(scope))
+        first.setAutoCross(false)
+        first.setHighlightMistakes(false)
+        first.setShowTimer(false)
+        scope.cancel()
+
+        val scope2 = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val second = SettingsRepository(openStore(scope2))
+        assertFalse(second.autoCross.first())
+        assertFalse(second.highlightMistakes.first())
+        assertFalse(second.showTimer.first())
+        second.setShowTimer(true)
+        assertTrue(second.showTimer.first())
+        assertFalse(second.autoCross.first())
+        assertFalse(second.highlightMistakes.first())
+        scope2.cancel()
     }
 
     @Test

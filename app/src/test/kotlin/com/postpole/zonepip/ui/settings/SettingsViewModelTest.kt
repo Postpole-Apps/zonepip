@@ -157,6 +157,26 @@ class SettingsViewModelTest {
     private val readWrite = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or
         ParcelFileDescriptor.MODE_TRUNCATE
 
+    @Test fun assistToggles_emitOneAssistChangedEachAndPersist() = runTest {
+        val vm = viewModel()
+        vm.setAutoCross(false)
+        vm.setHighlightMistakes(false)
+        vm.setShowTimer(false)
+        vm.setShowTimer(true)
+        assertEquals(
+            listOf(
+                "assist_changed" to mapOf<String, Any>("option" to "auto_cross", "enabled" to false),
+                "assist_changed" to mapOf<String, Any>("option" to "mistakes", "enabled" to false),
+                "assist_changed" to mapOf<String, Any>("option" to "timer", "enabled" to false),
+                "assist_changed" to mapOf<String, Any>("option" to "timer", "enabled" to true),
+            ),
+            analytics.events,
+        )
+        assertEquals(false, settings.autoCross.first())
+        assertEquals(false, settings.highlightMistakes.first())
+        assertEquals(true, settings.showTimer.first())
+    }
+
     // 1
     @Test fun exportJson_success_emitsExportedAndLogsEvent() = runTest {
         val vm = viewModel()

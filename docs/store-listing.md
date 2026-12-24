@@ -42,7 +42,7 @@ ZONEPIP PRO
 - Unlocks the Pro board themes and the Large and Expert level packs.
 - Restore purchases from Settings.
 
-Settings include sound and haptics switches, light and dark themes, the board style, and a How to play guide.
+Settings include sound and haptics switches, assist switches (auto-cross ruled-out cells, highlight mistakes, show timer), light and dark themes, the board style, and a How to play guide.
 
 ## Category and tags
 - Category: Games > Puzzle

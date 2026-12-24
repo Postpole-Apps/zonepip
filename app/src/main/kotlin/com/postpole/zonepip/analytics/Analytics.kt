@@ -25,6 +25,7 @@ object AnalyticsEvents {
     const val STATS_VIEW = "stats_view"
     const val ACHIEVEMENT_UNLOCKED = "achievement_unlocked"
     const val PRO_FEATURE_TAP = "pro_feature_tap"
+    const val ASSIST_CHANGED = "assist_changed"
 }
 
 object AnalyticsParams {
@@ -43,6 +44,8 @@ object AnalyticsParams {
     const val STEP_INDEX = "index"
     const val STREAK = "streak"
     const val FEATURE_ID = "feature_id"
+    const val OPTION = "option"
+    const val ENABLED = "enabled"
 }
 
 /**

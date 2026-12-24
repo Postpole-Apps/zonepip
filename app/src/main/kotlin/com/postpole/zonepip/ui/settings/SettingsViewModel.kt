@@ -53,6 +53,13 @@ class SettingsViewModel @Inject constructor(
     val hapticsEnabled: StateFlow<Boolean> = settings.hapticsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    val autoCross: StateFlow<Boolean> = settings.autoCross
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    val highlightMistakes: StateFlow<Boolean> = settings.highlightMistakes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    val showTimer: StateFlow<Boolean> = settings.showTimer
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     val regionStyle: StateFlow<RegionStyleMode> = settings.regionStyle
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RegionStyleMode.COLOURS_PATTERNS)
 
@@ -76,6 +83,20 @@ class SettingsViewModel @Inject constructor(
 
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setHapticsEnabled(enabled) }
+    }
+
+    fun setAutoCross(enabled: Boolean) = assist("auto_cross", enabled) { settings.setAutoCross(enabled) }
+
+    fun setHighlightMistakes(enabled: Boolean) = assist("mistakes", enabled) { settings.setHighlightMistakes(enabled) }
+
+    fun setShowTimer(enabled: Boolean) = assist("timer", enabled) { settings.setShowTimer(enabled) }
+
+    private fun assist(option: String, enabled: Boolean, save: suspend () -> Unit) {
+        viewModelScope.launch { save() }
+        analytics.logEvent(
+            AnalyticsEvents.ASSIST_CHANGED,
+            mapOf(AnalyticsParams.OPTION to option, AnalyticsParams.ENABLED to enabled),
+        )
     }
 
     fun setRegionStyle(mode: RegionStyleMode) {

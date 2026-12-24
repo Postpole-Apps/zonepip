@@ -69,6 +69,9 @@ fun SettingsScreen(
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
     val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
     val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
+    val autoCross by viewModel.autoCross.collectAsStateWithLifecycle()
+    val highlightMistakes by viewModel.highlightMistakes.collectAsStateWithLifecycle()
+    val showTimer by viewModel.showTimer.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val currency by viewModel.defaultCurrency.collectAsStateWithLifecycle()
@@ -119,6 +122,18 @@ fun SettingsScreen(
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_haptics)) },
                 trailingContent = { Switch(checked = hapticsEnabled, onCheckedChange = viewModel::setHapticsEnabled) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_auto_cross)) },
+                trailingContent = { Switch(checked = autoCross, onCheckedChange = viewModel::setAutoCross) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_highlight_mistakes)) },
+                trailingContent = { Switch(checked = highlightMistakes, onCheckedChange = viewModel::setHighlightMistakes) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_show_timer)) },
+                trailingContent = { Switch(checked = showTimer, onCheckedChange = viewModel::setShowTimer) },
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.how_to_play_title)) },

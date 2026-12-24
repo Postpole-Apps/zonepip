@@ -12,6 +12,9 @@ Thanks for testing Zonepip. Your data is stored on your device.
 - [ ] Close the app in the middle of a level and reopen it. Your board should be back as you left it.
 - [ ] Open the Levels screen. Cleared levels should be marked.
 - [ ] Settings: toggle sound, haptics and theme. Open How to play.
+- [ ] Settings > Gameplay: turn "Auto-cross ruled-out cells" on and off. With it on, cells in the same row, column or region as a marker, or touching one, look crossed out on an open board.
+- [ ] Settings > Gameplay: turn "Highlight mistakes" off. Clashing markers are no longer outlined in red; turn it on again and they are.
+- [ ] Settings > Gameplay: turn "Show timer" off. The timer disappears from the game screen; Stats still record your time.
 - [ ] Settings: export a backup, then import it again.
 - [ ] Try a very small screen or a large font size and look for clipped text.
 

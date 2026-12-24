@@ -24,6 +24,9 @@ class FeedbackViewModel @Inject constructor(settings: SettingsRepository, billin
     val hapticsEnabled: StateFlow<Boolean> = settings.hapticsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    val showTimer: StateFlow<Boolean> = settings.showTimer
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     /** The saved theme while Pro is active; the free default otherwise (a revoked Pro re-locks themes). */
     val boardTheme: StateFlow<BoardTheme> = combine(settings.boardTheme, billing.isPro, ProAccess::effectiveTheme)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardTheme.DEFAULT)

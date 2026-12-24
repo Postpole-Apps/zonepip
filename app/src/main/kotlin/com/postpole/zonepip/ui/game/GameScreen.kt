@@ -33,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +83,7 @@ fun GameScreen(
     val haptics by feedback.hapticsEnabled.collectAsStateWithLifecycle()
     val regionStyle by feedback.regionStyle.collectAsStateWithLifecycle()
     val boardTheme by feedback.boardTheme.collectAsStateWithLifecycle()
+    val showTimer by feedback.showTimer.collectAsStateWithLifecycle()
     val showAds by ads.showAds.collectAsStateWithLifecycle()
     val solvedLevel = state?.takeIf { it.solved }?.title
     LaunchedEffect(solvedLevel) { solvedLevel?.let(ads::onLevelCleared) }
@@ -90,6 +93,7 @@ fun GameScreen(
         hapticsEnabled = haptics,
         regionStyle = regionStyle,
         boardTheme = boardTheme,
+        showTimer = showTimer,
         banner = if (showAds) ({ ads.Banner() }) else null,
         onTap = viewModel::tap,
         onLongPress = viewModel::longPress,
@@ -114,6 +118,7 @@ fun GameContent(
     hapticsEnabled: Boolean = true,
     regionStyle: RegionStyleMode = RegionStyleMode.COLOURS_PATTERNS,
     boardTheme: BoardTheme = BoardTheme.DEFAULT,
+    showTimer: Boolean = true,
     banner: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
@@ -131,6 +136,7 @@ fun GameContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (showTimer) GameTimer(state.startedAtMs, state.endedAtMs)
             Board(state, regionStyle, onTap, onLongPress, soundEnabled, hapticsEnabled, theme = boardTheme)
             ActionButtons(state, onUndo, onRestart, onHint)
             val message = when {
@@ -146,6 +152,22 @@ fun GameContent(
             if (state.solved) ClearedCard(hasNext = state.hasNext, daily = state.daily, onNext = onNext)
         }
     }
+}
+
+/** Elapsed play time, ticking once a second until the level is cleared. */
+@Composable
+private fun GameTimer(startedAtMs: Long, endedAtMs: Long?) {
+    val now by produceState(System.currentTimeMillis(), startedAtMs, endedAtMs) {
+        while (endedAtMs == null) {
+            value = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    val seconds = (((endedAtMs ?: now) - startedAtMs) / 1000).coerceAtLeast(0)
+    Text(
+        stringResource(R.string.game_timer, seconds / 60, seconds % 60),
+        style = MaterialTheme.typography.titleMedium,
+    )
 }
 
 @Composable
@@ -215,7 +237,7 @@ internal fun Board(
     onLongPress: (Cell) -> Unit,
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
-    blockedCells: Set<Cell> = emptySet(),
+    blockedCells: Set<Cell> = state.blockedCells,
     theme: BoardTheme = BoardTheme.DEFAULT,
 ) {
     val themeLook = remember(theme) { theme.look() }

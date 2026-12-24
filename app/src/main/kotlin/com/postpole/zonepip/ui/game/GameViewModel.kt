@@ -24,7 +24,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import com.postpole.zonepip.data.SettingsRepository
+import com.postpole.zonepip.engine.touching
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -49,10 +54,22 @@ data class GameUiState(
     val hasNext: Boolean,
     /** Set for the daily level: the streaks to show (updated when it is cleared). */
     val daily: DailyStreaks? = null,
+    /** Cells shown as ruled out; always empty while auto-cross is off. */
+    val blockedCells: Set<Cell> = emptySet(),
+    /** When the level was opened (ms), for the on-screen timer. */
+    val startedAtMs: Long = 0L,
+    /** When the level was cleared (ms), or null while it is being played. */
+    val endedAtMs: Long? = null,
 ) {
     fun stateAt(cell: Cell): CellState = cells[cell.row * size + cell.col]
     fun regionAt(cell: Cell): Int = regions[cell.row * size + cell.col]
 }
+
+/** Presentation-only assist switches that shape [GameUiState]; they never change engine state. */
+data class AssistSettings(
+    val autoCross: Boolean = true,
+    val highlightMistakes: Boolean = true,
+)
 
 @HiltViewModel
 class GameViewModel internal constructor(
@@ -62,11 +79,21 @@ class GameViewModel internal constructor(
     private val isPro: StateFlow<Boolean>,
     /** Clock for play time; replaced in tests. */
     private val nowMs: () -> Long,
+    assistSettings: Flow<AssistSettings> = flowOf(AssistSettings()),
 ) : ViewModel() {
 
     @Inject
-    constructor(repo: GameRepository, analytics: Analytics, billing: BillingRepository) :
+    constructor(repo: GameRepository, analytics: Analytics, billing: BillingRepository, settings: SettingsRepository) :
+        this(
+            repo, analytics, billing.isPro, System::currentTimeMillis,
+            combine(settings.autoCross, settings.highlightMistakes, ::AssistSettings),
+        )
+
+    internal constructor(repo: GameRepository, analytics: Analytics, billing: BillingRepository) :
         this(repo, analytics, billing.isPro, System::currentTimeMillis)
+
+    internal constructor(repo: GameRepository, analytics: Analytics, assist: Flow<AssistSettings>) :
+        this(repo, analytics, MutableStateFlow(false), System::currentTimeMillis, assist)
 
     internal constructor(repo: GameRepository, analytics: Analytics, nowMs: () -> Long) :
         this(repo, analytics, MutableStateFlow(false), nowMs)
@@ -93,8 +120,18 @@ class GameViewModel internal constructor(
     private var hintsUsed = 0
     private var undoCount = 0
     private var cleared = false
+    private var endedAtMs: Long? = null
+
+    /** Latest assist switches; a change re-publishes the open board immediately. */
+    private var assist = AssistSettings()
 
     init {
+        viewModelScope.launch {
+            assistSettings.collect {
+                assist = it
+                publish()
+            }
+        }
         viewModelScope.launch {
             val saved = repo.current()
             val savedDaily = saved?.levelId?.let(DailyPuzzle::dateOf)
@@ -162,6 +199,7 @@ class GameViewModel internal constructor(
         hintsUsed = 0
         undoCount = 0
         cleared = false
+        endedAtMs = null
         streaks = dailyDate?.let { streaksFor(repo.daily.current(), it) }
         repo.setCurrent(level.id)
         publish()
@@ -235,6 +273,7 @@ class GameViewModel internal constructor(
         if (_state.value?.solved == true) return
         action(b)
         hint = null
+        if (b.isSolved() && endedAtMs == null) endedAtMs = nowMs()
         publish()
         val level = current ?: return
         val date = dailyDate
@@ -298,13 +337,35 @@ class GameViewModel internal constructor(
             size = n,
             regions = (0 until n * n).map { b.level.regionOf(it / n, it % n) },
             cells = (0 until n * n).map { b.stateAt(Cell(it / n, it % n)) },
-            conflictCells = conflicts,
+            conflictCells = if (assist.highlightMistakes) conflicts else emptySet(),
             canUndo = b.canUndo,
             solved = b.isSolved(),
             hint = hint,
             hasNext = dailyDate == null && nextPlayableId() != null,
             daily = streaks,
+            blockedCells = if (assist.autoCross) ruledOut(b) else emptySet(),
+            startedAtMs = startedAtMs,
+            endedAtMs = endedAtMs,
         )
+    }
+
+    /** Empty cells that share a row, column or region with a marker, or touch one (diagonals too). */
+    private fun ruledOut(b: GameBoard): Set<Cell> {
+        val markers = b.markers()
+        if (markers.isEmpty()) return emptySet()
+        val n = b.level.size
+        return buildSet {
+            for (r in 0 until n) for (c in 0 until n) {
+                val cell = Cell(r, c)
+                if (cell in markers) continue
+                if (markers.any {
+                        it.row == r || it.col == c || b.level.regionOf(it) == b.level.regionOf(cell) || touching(it, cell)
+                    }
+                ) {
+                    add(cell)
+                }
+            }
+        }
     }
 
     private companion object {
