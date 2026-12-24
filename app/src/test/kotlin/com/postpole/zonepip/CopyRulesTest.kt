@@ -43,6 +43,28 @@ class CopyRulesTest {
     }
 
     @Test
+    fun strings_makeNoConnectivityClaimsAndNeverPluraliseTheName() {
+        val files = File(mainDir(), "res").listFiles { f -> f.isDirectory && f.name.startsWith("values") }
+            .orEmpty()
+            .map { File(it, "strings.xml") }
+            .filter { it.isFile }
+        assertTrue("expected res/values/strings.xml", files.any { it.parentFile.name == "values" })
+        val claims = Regex("""\b(offline|online|internet|cloud|sync\w*|server\w*)\b""", RegexOption.IGNORE_CASE)
+        val plural = Regex("""\bZonepips\b""", RegexOption.IGNORE_CASE)
+        val entry = Regex("""<string\s+name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+        for (file in files) {
+            for (m in entry.findAll(file.readText())) {
+                val (name, value) = m.destructured
+                assertTrue(
+                    "${file.path}: string \"$name\" makes a connectivity claim (${claims.find(value)?.value})",
+                    claims.find(value) == null,
+                )
+                assertTrue("${file.path}: string \"$name\" uses the plural name", plural.find(value) == null)
+            }
+        }
+    }
+
+    @Test
     fun bannedNames_neverAppearInFilePaths() {
         for (file in mainDir().walkTopDown()) {
             for (name in banned) {

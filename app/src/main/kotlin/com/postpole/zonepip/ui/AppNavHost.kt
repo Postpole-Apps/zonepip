@@ -47,8 +47,33 @@ private val topLevelDestinations = listOf(
     TopLevelDestination(Routes.SETTINGS, R.string.nav_settings, Icons.Filled.Settings),
 )
 
+/**
+ * How each destination is drawn. The defaults are the real screens (which fetch their Hilt view models);
+ * tests pass the same screens with hand-built view models, so no Hilt graph, Firebase or Play Billing is needed.
+ */
+class AppScreens(
+    val levels: @Composable (onOpenGame: () -> Unit, onOpenStats: () -> Unit, onOpenPro: () -> Unit) -> Unit =
+        { onOpenGame, onOpenStats, onOpenPro -> LevelsScreen(onOpenGame, onOpenStats, onOpenPro) },
+    val stats: @Composable (onBack: () -> Unit) -> Unit = { onBack -> StatsScreen(onBack) },
+    val game: @Composable () -> Unit = { GameScreen() },
+    val settings: @Composable (
+        onBack: () -> Unit,
+        onOpenPro: () -> Unit,
+        onOpenHowToPlay: () -> Unit,
+        onReplayTutorial: () -> Unit,
+    ) -> Unit = { onBack, onOpenPro, onOpenHowToPlay, onReplayTutorial ->
+        SettingsScreen(onBack, onOpenPro, onOpenHowToPlay, onReplayTutorial)
+    },
+    val howToPlay: @Composable (onBack: () -> Unit) -> Unit = { onBack -> HowToPlayScreen(onBack) },
+    val pro: @Composable (onBack: () -> Unit) -> Unit = { onBack -> ProScreen(onBack) },
+)
+
 @Composable
-fun AppNavHost(onScreen: (String) -> Unit = {}, onReplayTutorial: () -> Unit = {}) {
+fun AppNavHost(
+    onScreen: (String) -> Unit = {},
+    onReplayTutorial: () -> Unit = {},
+    screens: AppScreens = AppScreens(),
+) {
     val navController = rememberNavController()
     DisposableEffect(navController) {
         val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
@@ -87,32 +112,32 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, onReplayTutorial: () -> Unit = {
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(Routes.LEVELS) {
-                LevelsScreen(
-                    onOpenGame = {
+                screens.levels(
+                    {
                         navController.navigate(Routes.GAME) {
                             popUpTo(Routes.LEVELS)
                             launchSingleTop = true
                         }
                     },
-                    onOpenStats = { navController.navigate(Routes.STATS) },
-                    onOpenPro = { navController.navigate(Routes.PRO) },
+                    { navController.navigate(Routes.STATS) },
+                    { navController.navigate(Routes.PRO) },
                 )
             }
-            composable(Routes.STATS) { StatsScreen(onBack = { navController.popBackStack() }) }
-            composable(Routes.GAME) { GameScreen() }
+            composable(Routes.STATS) { screens.stats { navController.popBackStack() } }
+            composable(Routes.GAME) { screens.game() }
             composable(Routes.SETTINGS) {
-                SettingsScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenPro = { navController.navigate(Routes.PRO) },
-                    onOpenHowToPlay = { navController.navigate(Routes.HOW_TO_PLAY) },
-                    onReplayTutorial = onReplayTutorial,
+                screens.settings(
+                    { navController.popBackStack() },
+                    { navController.navigate(Routes.PRO) },
+                    { navController.navigate(Routes.HOW_TO_PLAY) },
+                    onReplayTutorial,
                 )
             }
             composable(Routes.HOW_TO_PLAY) {
-                HowToPlayScreen(onBack = { navController.popBackStack() })
+                screens.howToPlay { navController.popBackStack() }
             }
             composable(Routes.PRO) {
-                ProScreen(onBack = { navController.popBackStack() })
+                screens.pro { navController.popBackStack() }
             }
         }
     }
