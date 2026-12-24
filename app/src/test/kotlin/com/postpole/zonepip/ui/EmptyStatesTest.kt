@@ -82,7 +82,7 @@ class EmptyStatesTest {
     @Test
     fun gameRendersTheFirstLevelWithNoProgress() {
         composeRule.setContent {
-            ZonepipTheme { app.screens().game() }
+            ZonepipTheme { app.screens().game {} }
         }
         awaitText(Catalog.tutorial.first().title)
         composeRule.onNode(hasText(string(R.string.game_instructions))).assertExists()
@@ -95,7 +95,7 @@ class EmptyStatesTest {
         runBlocking { app.games.saveBoard(first.id, saved.encode()) }
         val vm = app.gameViewModel()
         composeRule.setContent {
-            ZonepipTheme { app.screens().game() }
+            ZonepipTheme { app.screens().game {} }
         }
         awaitText(first.title)
         // The view model reads the same autosave the screen shows: the saved marker and undo history are back.

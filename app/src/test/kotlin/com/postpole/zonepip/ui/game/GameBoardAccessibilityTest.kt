@@ -70,14 +70,17 @@ class GameBoardAccessibilityTest {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = 2f)) {
                 GameContent(
-                    state = state(solved = true).copy(hasNext = true),
+                    state = state(solved = true).copy(hasNext = true, showProNudge = true),
                     onTap = {}, onLongPress = {}, onUndo = {}, onRestart = {}, onHint = {}, onNext = {},
                     showTimer = false, // this test is about layout; the timer line would push buttons off the small viewport
                 )
             }
         }
         val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
-        listOf(R.string.game_cleared_title, R.string.game_cleared_message, R.string.game_next_level).forEach {
+        listOf(
+            R.string.game_cleared_title, R.string.game_cleared_message, R.string.game_next_level,
+            R.string.pro_nudge_message, R.string.pro_nudge_see_pro, R.string.pro_nudge_not_now,
+        ).forEach {
             val node = composeRule.onNodeWithText(string(it)).assertExists()
             val b = node.fetchSemanticsNode().boundsInRoot
             assertTrue("${string(it)} overflows horizontally", b.left >= root.left && b.right <= root.right)
