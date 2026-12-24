@@ -1,6 +1,7 @@
 package com.postpole.zonepip.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -64,12 +65,29 @@ class DailyRepository(
         var result = DailyProgress()
         dataStore.edit {
             result = read(it).withCleared(date)
-            it[CLEARED] = result.clearedDates.map(LocalDate::toString).toSet()
-            it[STREAK] = result.streak
-            it[BEST] = result.best
-            result.lastCleared?.let { d -> it[LAST] = d.toString() }
+            write(it, result)
         }
         return result
+    }
+
+    /**
+     * Merges backed-up progress: cleared dates are a union, the streak is recomputed from the dates
+     * with [DailyProgress.withCleared], and the best streak is the largest of stored, [best] and recomputed.
+     */
+    suspend fun restore(dates: Set<LocalDate>, best: Int) {
+        dataStore.edit {
+            val old = read(it)
+            var merged = DailyProgress()
+            (old.clearedDates + dates).sorted().forEach { d -> merged = merged.withCleared(d) }
+            write(it, merged.copy(best = maxOf(old.best, best, merged.best)))
+        }
+    }
+
+    private fun write(prefs: MutablePreferences, progress: DailyProgress) {
+        prefs[CLEARED] = progress.clearedDates.map(LocalDate::toString).toSet()
+        prefs[STREAK] = progress.streak
+        prefs[BEST] = progress.best
+        progress.lastCleared?.let { d -> prefs[LAST] = d.toString() }
     }
 
     private fun read(p: Preferences): DailyProgress {

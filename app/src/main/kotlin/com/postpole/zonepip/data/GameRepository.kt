@@ -145,6 +145,41 @@ class GameRepository @Inject constructor(
         }
     }
 
+    /** Every stored per-level result (first-clear details), sorted by level id. Used by backup export. */
+    suspend fun storedResults(): List<LevelResult> =
+        (dataStore.data.first().asMap()[RESULTS] as? Set<*>)?.filterIsInstance<String>().orEmpty()
+            .mapNotNull(::parseResult).sortedBy { it.levelId }
+
+    /**
+     * Merges a backup into the stored progress (backup restore): cleared levels are a union and,
+     * per level, the result with the lower time wins. A null argument leaves that part untouched.
+     * The in-progress board is dropped, as for [restoreCompleted].
+     */
+    suspend fun mergeProgress(completed: Set<String>?, results: List<LevelResult>?) {
+        if (completed == null && results == null) return
+        dataStore.edit {
+            if (completed != null) {
+                val done = (it.asMap()[COMPLETED] as? Set<*>)?.filterIsInstance<String>().orEmpty().toSet()
+                it[COMPLETED] = done + completed
+            }
+            if (results != null) {
+                val merged = LinkedHashMap<String, LevelResult>()
+                (it.asMap()[RESULTS] as? Set<*>)?.filterIsInstance<String>().orEmpty()
+                    .mapNotNull(::parseResult).forEach { r -> merged[r.levelId] = r }
+                for (r in results) {
+                    val current = merged[r.levelId]
+                    val newSeconds = r.seconds
+                    val better = current == null ||
+                        (newSeconds != null && (current.seconds == null || newSeconds < current.seconds))
+                    if (better) merged[r.levelId] = r
+                }
+                it[RESULTS] = merged.values.map(::encodeResult).toSet()
+            }
+            it.remove(CURRENT_BOARD)
+            it.remove(CURRENT_LEVEL)
+        }
+    }
+
     private companion object {
         val CURRENT_LEVEL = stringPreferencesKey("game_current_level")
         val CURRENT_BOARD = stringPreferencesKey("game_current_board")
