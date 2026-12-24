@@ -50,6 +50,7 @@ import com.postpole.zonepip.R
 import com.postpole.zonepip.data.RegionStyleMode
 import com.postpole.zonepip.data.ThemeMode
 import com.postpole.zonepip.ui.pro.ProAccess
+import com.postpole.zonepip.util.configValueOrNull
 import com.postpole.zonepip.util.launchSafelyOrToast
 import com.postpole.zonepip.util.startExternalActivity
 import java.util.Currency
@@ -208,12 +209,19 @@ fun SettingsScreen(
                 supportingContent = { Text(BuildConfig.VERSION_NAME) },
             )
             ListItem(headlineContent = { Text(stringResource(R.string.privacy_data_line)) })
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
-                modifier = Modifier.clickable {
-                    context.openLink(Intent(Intent.ACTION_VIEW, Uri.parse(context.getString(R.string.privacy_policy_url))))
-                },
-            )
+            val privacyUrl = configValueOrNull(stringResource(R.string.privacy_policy_url))
+            if (privacyUrl != null) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
+                    modifier = Modifier.clickable {
+                        context.launchSafelyOrToast {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                )
+            }
             val supportEmail = stringResource(R.string.support_email)
             if (supportEmail.isNotBlank()) {
                 ListItem(
