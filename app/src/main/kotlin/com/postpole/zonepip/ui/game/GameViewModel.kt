@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.postpole.zonepip.analytics.Analytics
 import com.postpole.zonepip.analytics.AnalyticsEvents
 import com.postpole.zonepip.analytics.AnalyticsParams
+import com.postpole.zonepip.billing.BillingRepository
 import com.postpole.zonepip.data.DailyProgress
+import com.postpole.zonepip.ui.pro.ProAccess
+import kotlinx.coroutines.withTimeoutOrNull
 import com.postpole.zonepip.data.GameRepository
 import com.postpole.zonepip.engine.DailyPuzzle
 import com.postpole.zonepip.stats.LevelResult
@@ -55,12 +58,21 @@ data class GameUiState(
 class GameViewModel internal constructor(
     private val repo: GameRepository,
     private val analytics: Analytics,
+    /** The Pro entitlement; pack levels beyond the free preview only open while it is true. */
+    private val isPro: StateFlow<Boolean>,
     /** Clock for play time; replaced in tests. */
     private val nowMs: () -> Long,
 ) : ViewModel() {
 
     @Inject
-    constructor(repo: GameRepository, analytics: Analytics) : this(repo, analytics, System::currentTimeMillis)
+    constructor(repo: GameRepository, analytics: Analytics, billing: BillingRepository) :
+        this(repo, analytics, billing.isPro, System::currentTimeMillis)
+
+    internal constructor(repo: GameRepository, analytics: Analytics, nowMs: () -> Long) :
+        this(repo, analytics, MutableStateFlow(false), nowMs)
+
+    internal constructor(repo: GameRepository, analytics: Analytics) :
+        this(repo, analytics, MutableStateFlow(false), System::currentTimeMillis)
 
 
     private val _state = MutableStateFlow<GameUiState?>(null)
@@ -92,13 +104,23 @@ class GameViewModel internal constructor(
                 return@launch
             }
             val done = repo.completedLevels.first()
-            val id = saved?.levelId?.takeIf { it in Catalog.orderedIds }
+            // A saved Pro-only level resumes only while Pro is active (see awaitPro); otherwise start from the free sequence.
+            val savedId = saved?.levelId?.takeIf {
+                it in Catalog.allIds && (ProAccess.isLevelUnlocked(it, isPro = false) || awaitPro())
+            }
+            val id = savedId
                 ?: Catalog.orderedIds.firstOrNull { it !in done }
                 ?: Catalog.orderedIds.first()
             val resumed = id == saved?.levelId
             open(id, if (resumed) saved.board else null, announce = !resumed)
         }
     }
+
+    /**
+     * True once Pro is active. The entitlement is read from disk shortly after the app starts, so
+     * wait briefly before deciding a player has no Pro (only reached when resuming a Pro-only level).
+     */
+    private suspend fun awaitPro(): Boolean = withTimeoutOrNull(PRO_WAIT_MS) { isPro.first { it } } ?: false
 
     private suspend fun openDaily(date: LocalDate, encodedBoard: String?, announce: Boolean) {
         val daily = withContext(Dispatchers.Default) { DailyPuzzle.generate(date) }
@@ -115,6 +137,7 @@ class GameViewModel internal constructor(
 
     /** [announce] is false when resuming an autosaved game, so `level_start` isn't logged twice. */
     private suspend fun open(id: String, encodedBoard: String?, announce: Boolean) {
+        if (!ProAccess.isLevelUnlocked(id, isPro.value)) return
         val level = withContext(Dispatchers.Default) { Catalog.byId(id) } ?: return
         dailyDate = null
         begin(level, encodedBoard)
@@ -199,9 +222,13 @@ class GameViewModel internal constructor(
     }
 
     fun nextLevel() {
-        val id = current?.id?.let(Catalog::nextId) ?: return
+        val id = nextPlayableId() ?: return
         viewModelScope.launch { open(id, null, announce = true) }
     }
+
+    /** The level after the current one, unless it is Pro-only and Pro is not active. */
+    private fun nextPlayableId(): String? =
+        current?.id?.let(Catalog::nextId)?.takeIf { ProAccess.isLevelUnlocked(it, isPro.value) }
 
     private fun act(action: (GameBoard) -> Boolean) {
         val b = board ?: return
@@ -275,8 +302,12 @@ class GameViewModel internal constructor(
             canUndo = b.canUndo,
             solved = b.isSolved(),
             hint = hint,
-            hasNext = dailyDate == null && Catalog.nextId(level.id) != null,
+            hasNext = dailyDate == null && nextPlayableId() != null,
             daily = streaks,
         )
+    }
+
+    private companion object {
+        const val PRO_WAIT_MS = 2_000L
     }
 }

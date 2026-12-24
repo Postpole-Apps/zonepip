@@ -1,5 +1,6 @@
 package com.postpole.zonepip.ui.game
 
+import com.postpole.zonepip.data.BoardTheme
 import kotlin.math.cbrt
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -49,8 +50,7 @@ class BoardPaletteCvdTest {
         return doubleArrayOf(116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
     }
 
-    private fun minDistance(m: Array<DoubleArray>): Triple<Double, Int, Int> {
-        val colors = BoardPalette.colors
+    private fun minDistance(colors: List<Long>, m: Array<DoubleArray>): Triple<Double, Int, Int> {
         val labs = colors.map { lab(it, m) }
         var best = Triple(Double.MAX_VALUE, -1, -1)
         for (i in labs.indices) for (j in i + 1 until labs.size) {
@@ -61,15 +61,31 @@ class BoardPaletteCvdTest {
     }
 
     @Test
-    fun paletteStaysDistinguishableUnderColourVisionDeficiency() {
+    fun paletteStaysDistinguishableUnderColourVisionDeficiency() = assertDistinguishable("classic", BoardPalette.colors)
+
+    /** Every board theme (including the Pro ones) must meet the same colour-vision bar. */
+    @Test
+    fun everyThemeStaysDistinguishableUnderColourVisionDeficiency() {
+        BoardTheme.entries.forEach { assertDistinguishable(it.name, it.look().colors) }
+    }
+
+    @Test
+    fun themesAreOriginalColourSetsWithTheirOwnMarkerShape() {
+        val looks = BoardTheme.entries.map { it.look() }
+        assertTrue(looks.all { it.colors.size == 10 && it.colors.toSet().size == 10 })
+        assertTrue("colour sets differ", looks.map { it.colors.toSet() }.toSet().size == looks.size)
+        assertTrue("marker shapes differ", looks.map { it.marker }.toSet().size == looks.size)
+    }
+
+    private fun assertDistinguishable(name: String, colors: List<Long>) {
         val results = mapOf("normal" to normal, "protanopia" to protanopia, "deuteranopia" to deuteranopia)
-            .mapValues { minDistance(it.value) }
+            .mapValues { minDistance(colors, it.value) }
         val report = results.entries.joinToString("; ") {
             "${it.key}: min dE76=%.1f (colours %d and %d)".format(it.value.first, it.value.second, it.value.third)
         }
-        println("CVD report: $report")
-        results.forEach { (name, r) ->
-            assertTrue("$name too close: $report", r.first >= MIN_DELTA_E)
+        println("CVD report $name: $report")
+        results.forEach { (mode, r) ->
+            assertTrue("$name $mode too close: $report", r.first >= MIN_DELTA_E)
         }
     }
 

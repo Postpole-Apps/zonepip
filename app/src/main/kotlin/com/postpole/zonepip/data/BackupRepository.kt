@@ -78,7 +78,7 @@ class BackupRepository @Inject constructor(
         try {
             val array = JSONObject(text).optJSONArray("completedLevels") ?: return null
             if (array.length() > MAX_LEVELS) throw InvalidBackupException("Too many levels")
-            val known = Catalog.orderedIds.toSet()
+            val known = Catalog.allIds
             return List(array.length()) { array.getString(it) }.filter { it in known }.toSet()
         } catch (e: JSONException) {
             throw InvalidBackupException("Malformed backup file", e)

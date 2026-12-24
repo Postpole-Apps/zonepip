@@ -95,6 +95,7 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, onReplayTutorial: () -> Unit = {
                         }
                     },
                     onOpenStats = { navController.navigate(Routes.STATS) },
+                    onOpenPro = { navController.navigate(Routes.PRO) },
                 )
             }
             composable(Routes.STATS) { StatsScreen(onBack = { navController.popBackStack() }) }
