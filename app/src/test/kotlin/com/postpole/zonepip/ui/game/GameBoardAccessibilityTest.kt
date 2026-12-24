@@ -12,7 +12,11 @@ import org.junit.Assert.assertTrue
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.zonepip.R
 import com.postpole.zonepip.data.RegionStyleMode
+import com.postpole.zonepip.engine.Cell
 import com.postpole.zonepip.engine.CellState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +72,7 @@ class GameBoardAccessibilityTest {
                 GameContent(
                     state = state(solved = true).copy(hasNext = true),
                     onTap = {}, onLongPress = {}, onUndo = {}, onRestart = {}, onHint = {}, onNext = {},
+                    showTimer = false, // this test is about layout; the timer line would push buttons off the small viewport
                 )
             }
         }
@@ -85,6 +90,45 @@ class GameBoardAccessibilityTest {
         val restart = composeRule.onNodeWithText(string(R.string.game_restart)).fetchSemanticsNode().boundsInRoot
         assertTrue("buttons are not stacked: $undo $restart", undo.top < restart.top)
         assertTrue("buttons overflow horizontally", undo.right <= root.right && restart.right <= root.right)
+    }
+
+    @Test
+    fun blockedAndConflictSuffixesOnlyAppearWhenExposedByState() {
+        val blockedDesc = string(R.string.game_cell_cd, 4, 4, "D", string(R.string.game_cell_blocked))
+        val conflictDesc = string(R.string.game_cell_cd, 1, 1, "A", string(R.string.game_cell_marker)) +
+            string(R.string.game_cell_conflict)
+        val plainEmpty = string(R.string.game_cell_cd, 4, 4, "D", string(R.string.game_cell_empty))
+        val plainMarker = string(R.string.game_cell_cd, 1, 1, "A", string(R.string.game_cell_marker))
+        var current by mutableStateOf(state())
+        composeRule.setContent {
+            GameContent(
+                state = current, onTap = {}, onLongPress = {}, onUndo = {}, onRestart = {}, onHint = {}, onNext = {},
+            )
+        }
+        // Assists off: no suffixes.
+        composeRule.onNodeWithContentDescription(plainEmpty).assertExists()
+        composeRule.onNodeWithContentDescription(plainMarker).assertExists()
+        composeRule.onNodeWithContentDescription(blockedDesc).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(conflictDesc).assertDoesNotExist()
+        // Assists on: the same board now announces blocked and clash.
+        current = state().copy(blockedCells = setOf(Cell(3, 3)), conflictCells = setOf(Cell(0, 0)))
+        composeRule.onNodeWithContentDescription(blockedDesc).assertExists()
+        composeRule.onNodeWithContentDescription(conflictDesc).assertExists()
+    }
+
+    @Test
+    fun timerIsHiddenWhenSwitchedOff() {
+        var show by mutableStateOf(true)
+        composeRule.setContent {
+            GameContent(
+                state = state().copy(startedAtMs = System.currentTimeMillis(), endedAtMs = System.currentTimeMillis()),
+                onTap = {}, onLongPress = {}, onUndo = {}, onRestart = {}, onHint = {}, onNext = {},
+                showTimer = show,
+            )
+        }
+        composeRule.onNodeWithText("0:00").assertExists()
+        show = false
+        composeRule.onNodeWithText("0:00").assertDoesNotExist()
     }
 
     @Test

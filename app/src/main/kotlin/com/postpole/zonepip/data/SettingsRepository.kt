@@ -70,7 +70,21 @@ class SettingsRepository @Inject constructor(
     /** Whether the first-run tutorial has been finished or skipped (default false). */
     val tutorialDone: Flow<Boolean> = dataStore.data.map { it.safe(TUTORIAL_DONE) ?: false }
 
-    val themeMode: Flow<ThemeMode> =dataStore.data.map { prefs ->
+    /**
+     * Shows ruled-out cells on the board. Default on for new installs; off for installs that had
+     * already finished the tutorial before this setting existed (so existing players see no change).
+     * [setTutorialDone] pins the default the first time the tutorial is finished, so a new install
+     * keeps "on" afterwards.
+     */
+    val autoCross: Flow<Boolean> = dataStore.data.map { it.safe(AUTO_CROSS) ?: !(it.safe(TUTORIAL_DONE) ?: false) }
+
+    /** Outline clashing markers in red (default on). */
+    val highlightMistakes: Flow<Boolean> = dataStore.data.map { it.safe(HIGHLIGHT_MISTAKES) ?: true }
+
+    /** Show the running timer on the game screen (default on). Time is recorded either way. */
+    val showTimer: Flow<Boolean> = dataStore.data.map { it.safe(SHOW_TIMER) ?: true }
+
+    val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
         prefs.safe(THEME_MODE)?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM
     }
 
@@ -101,7 +115,23 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun setTutorialDone(done: Boolean) {
-        dataStore.edit { it[TUTORIAL_DONE] = done }
+        dataStore.edit {
+            // Pin the auto-cross default before the tutorial flag changes (see [autoCross]).
+            if (it.safe(AUTO_CROSS) == null) it[AUTO_CROSS] = !(it.safe(TUTORIAL_DONE) ?: false)
+            it[TUTORIAL_DONE] = done
+        }
+    }
+
+    suspend fun setAutoCross(enabled: Boolean) {
+        dataStore.edit { it[AUTO_CROSS] = enabled }
+    }
+
+    suspend fun setHighlightMistakes(enabled: Boolean) {
+        dataStore.edit { it[HIGHLIGHT_MISTAKES] = enabled }
+    }
+
+    suspend fun setShowTimer(enabled: Boolean) {
+        dataStore.edit { it[SHOW_TIMER] = enabled }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -133,6 +163,9 @@ class SettingsRepository @Inject constructor(
         val SOUND = booleanPreferencesKey("sound_enabled")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")
+        val AUTO_CROSS = booleanPreferencesKey("assist_auto_cross")
+        val HIGHLIGHT_MISTAKES = booleanPreferencesKey("assist_highlight_mistakes")
+        val SHOW_TIMER = booleanPreferencesKey("assist_show_timer")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val REGION_STYLE = stringPreferencesKey("region_style")
         val BOARD_THEME = stringPreferencesKey("board_theme")

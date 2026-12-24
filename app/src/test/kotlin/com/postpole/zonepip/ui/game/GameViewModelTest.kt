@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -210,6 +211,62 @@ class GameViewModelTest {
         val a = FakeAnalytics()
         GameViewModel(repo(), a).loaded()
         assertTrue(a.named("level_start").isEmpty())
+    }
+
+    @Test
+    fun assistSwitchesOnlyChangeWhatIsExposed_engineStateIsIdentical() = runTest {
+        val assist = MutableStateFlow(AssistSettings(autoCross = true, highlightMistakes = true))
+        val vm = GameViewModel(repo(), NoOpAnalytics, assist)
+        vm.loaded()
+        vm.longPress(Cell(0, 0))
+        vm.longPress(Cell(0, 1))
+        val on = vm.state.value!!
+        assertEquals(setOf(Cell(0, 0), Cell(0, 1)), on.conflictCells)
+        assertTrue(Cell(1, 1) in on.blockedCells) // touches a marker diagonally
+        assertTrue(Cell(3, 0) in on.blockedCells) // shares a column with a marker
+        assertFalse(Cell(0, 0) in on.blockedCells) // markers themselves are not ruled out
+
+        // Applies immediately to the open board.
+        assist.value = AssistSettings(autoCross = false, highlightMistakes = true)
+        val noCross = vm.state.value!!
+        assertTrue(noCross.blockedCells.isEmpty())
+        assertEquals(on.conflictCells, noCross.conflictCells)
+
+        assist.value = AssistSettings(autoCross = true, highlightMistakes = false)
+        val noMistakes = vm.state.value!!
+        assertTrue(noMistakes.conflictCells.isEmpty())
+        assertEquals(on.blockedCells, noMistakes.blockedCells)
+
+        assist.value = AssistSettings(autoCross = false, highlightMistakes = false)
+        val off = vm.state.value!!
+        assertTrue(off.blockedCells.isEmpty() && off.conflictCells.isEmpty())
+        // Identical engine state in every combination.
+        listOf(on, noCross, noMistakes, off).forEach {
+            assertEquals(on.cells, it.cells)
+            assertEquals(on.solved, it.solved)
+        }
+    }
+
+    @Test
+    fun hintAndSolvingWorkWithAllAssistsOff() = runTest {
+        val vm = GameViewModel(repo(), NoOpAnalytics, MutableStateFlow(AssistSettings(false, false)))
+        vm.loaded()
+        vm.showHint()
+        assertTrue(vm.state.value!!.hint is Hint.Place)
+        solution.forEach { vm.longPress(it) }
+        assertTrue(vm.state.value!!.solved)
+    }
+
+    @Test
+    fun timeIsStillRecordedForStats() = runTest {
+        var now = 1_000L
+        val repo = repo()
+        val vm = GameViewModel(repo, NoOpAnalytics, MutableStateFlow(false), { now }, MutableStateFlow(AssistSettings(false, false)))
+        vm.loaded()
+        now += 42_000
+        solution.forEach { vm.longPress(it) }
+        assertEquals(42L, repo.results.first().single().seconds)
+        assertEquals(43_000L, vm.state.value!!.endedAtMs)
     }
 
     @Test
