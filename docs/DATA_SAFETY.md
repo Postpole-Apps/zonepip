@@ -32,12 +32,27 @@ No other permissions are declared: no location, contacts, storage, camera, micro
 `purchase_restored`, `backup_exported`, `backup_imported`, `level_start`, `level_complete`,
 `level_abandon`, `level_restart`, `hint_used`, `tutorial_start`, `tutorial_step`,
 `tutorial_complete`, `tutorial_skip`, `daily_start`, `daily_complete`, `stats_view`,
-`achievement_unlocked`, `pro_feature_tap`.
+`achievement_unlocked`, `pro_feature_tap`, `assist_changed`, `pro_nudge_shown`, `pro_nudge_tap`.
 
 ### Event parameters (from `AnalyticsParams`)
 `screen_name`, `value`, `currency`, `item_id`, `item_count`, `format`, `level_id`, `size`, `band`,
-`seconds`, `hints_used`, `undo_count`, `index`, `streak`, `feature_id`. None of these carry personal
-details: they describe screens, levels and counts.
+`seconds`, `hints_used`, `undo_count`, `index`, `streak`, `feature_id`, `option`, `enabled`, `action`.
+None of these carry personal details: they describe screens, levels and counts.
+
+## Ads
+
+The build has **no ads SDK** (no AdMob dependency, no consent/UMP code): `AdGateway` is bound to
+`NoOpAdGateway`, so no ad is requested or shown. `AdConfig` only holds Google's public test unit ids.
+The privacy policy says exactly this. If a real ads SDK is added, update this sheet, the privacy
+policy (`docs/store/privacy/index.html`) and add a consent flow in the same change.
+
+## Privacy policy page
+
+`docs/store/privacy/index.html` is a standalone file. The maintainer uploads it unchanged to Firebase
+Hosting (project `pocket-ledger-postpole`) at `/zonepip/privacy/index.html`, so it is live at
+https://pocket-ledger-postpole.web.app/zonepip/privacy (the value of `privacy_policy_url`).
+`PrivacyPolicyPageTest` checks it has no placeholders. Update it whenever the manifest, the analytics
+events, the backup format or the ads setup changes (for example the backup format v3 change).
 
 ## Purposes
 
@@ -74,6 +89,6 @@ analytics and crash data, point to the Privacy policy URL (set in `res/values/ap
 
 ## Before you publish
 
-1. Replace the template `privacy_policy_url` and `support_email` in `res/values/app_config.xml`.
-2. Enable the ignored test in `AppConfigTest` (remove `@Ignore`).
+1. Upload `docs/store/privacy/index.html` to the privacy URL (see above) and open the URL to confirm it is live.
+2. `privacy_policy_url` and `support_email` in `res/values/app_config.xml` are set (`AppConfigTest` enforces that they are not template values).
 3. Re-check this sheet against the manifest and `Analytics.kt`.
