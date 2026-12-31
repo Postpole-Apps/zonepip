@@ -103,6 +103,12 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // `-PstoreAssetsDir=docs/store` lets StoreAssetsTest write the Play store images (see docs/SCREENSHOTS.md).
+        unitTests.all { test ->
+            providers.gradleProperty("storeAssetsDir").orNull?.let {
+                test.systemProperty("zonepip.storeAssetsDir", rootProject.file(it).absolutePath)
+            }
+        }
     }
 }
 

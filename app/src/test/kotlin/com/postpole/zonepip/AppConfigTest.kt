@@ -6,7 +6,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.io.File
 import java.net.URI
@@ -35,7 +34,6 @@ class AppConfigTest {
         assertTrue("support_email is not a valid address: $email", Regex("""^[^@\s]+@[^@\s]+\.[^@\s]+$""").matches(email))
     }
 
-    @Ignore("enable before release")
     @Test
     fun valuesAreNotTheTemplatePlaceholders() {
         assertFalse("privacy_policy_url is still the template placeholder", URI(url).host.endsWith("example.com"))

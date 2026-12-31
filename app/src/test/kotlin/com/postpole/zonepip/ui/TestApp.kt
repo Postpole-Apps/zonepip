@@ -72,7 +72,7 @@ class TestApp(context: Context, private val folder: File) : AutoCloseable {
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
 
     val games = GameRepository(store("game"))
-    private val settings = SettingsRepository(store("settings"))
+    val settings = SettingsRepository(store("settings"))
     private val billing = BillingRepository(
         NoBilling(), store("billing"), scope,
         maxConnectAttempts = 1, initialBackoffMs = 1,

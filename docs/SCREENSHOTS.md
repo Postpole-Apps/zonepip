@@ -23,6 +23,21 @@ to start clean, clear the app's storage first (`adb shell pm clear com.postpole.
 
 Capture with `adb exec-out screencap -p > name.png`.
 
+## Regenerating the committed store assets (no emulator needed)
+
+The images in `docs/store/` (icon, feature graphic and phone screenshots) are rendered on the JVM by
+`app/src/testDebug/.../store/StoreAssetsTest.kt` with Robolectric native graphics. It draws the real
+launcher icon and the real composables, seeded with the same demo state as `DemoSeed` (plus play
+details so Stats has numbers). It writes nothing unless the property is passed:
+
+```
+./gradlew testDebugUnitTest --tests '*StoreAssetsTest' -PstoreAssetsDir=docs/store
+```
+
+Output: `icon-512.png` (512x512), `feature-graphic-1024x500.png` (1024x500) and `screenshots/*.png`
+(1080x1920, the app's own light theme without dynamic colour). The Game timer shows a few seconds
+because it runs for real, so a re-render can differ by a digit.
+
 ## Screens to capture
 
 See the "Graphics checklist" in `store-listing.md` for the list and order.
