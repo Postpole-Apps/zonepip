@@ -10,7 +10,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import com.postpole.zonepip.stats.LevelResult
 import org.json.JSONObject
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -132,6 +134,38 @@ class BackupRoundTripTest {
         assertEquals(ThemeMode.DARK, sourceSettings.themeMode.first())
         assertEquals(false, sourceSettings.dynamicColor.first())
         assertEquals("INR", sourceSettings.defaultCurrency.first())
+        assertEquals(source.itemDao().getAll(), target.itemDao().getAll())
+    }
+
+    @Test
+    fun allProgressAndSettings_roundTripIntoFreshStore() = runBlocking {
+        populate()
+        val srcGames = GameRepository(PreferenceDataStoreFactory.create(scope = settingsScope) { File(tmp.newFolder(), "sg.preferences_pb") })
+        val srcSettings = newSettings("srcs")
+        srcGames.markCompleted("tutorial-1", LevelResult("tutorial-1", 5, 42L, 1, 2))
+        srcGames.markCompleted("tutorial-2", LevelResult("tutorial-2", 5, 30L, 0, 0))
+        srcGames.daily.markCleared(LocalDate.of(2026, 3, 1))
+        srcGames.daily.markCleared(LocalDate.of(2026, 3, 2))
+        srcGames.daily.markCleared(LocalDate.of(2026, 3, 3))
+        srcGames.daily.markCleared(LocalDate.of(2026, 3, 10))
+        srcSettings.setThemeMode(ThemeMode.DARK)
+        srcSettings.setRegionStyle(RegionStyleMode.PATTERNS_ONLY)
+        srcSettings.setBoardTheme(BoardTheme.DUSK)
+        srcSettings.setSoundEnabled(false)
+        srcSettings.setHapticsEnabled(false)
+        srcSettings.setDynamicColor(false)
+        val json = ByteArrayOutputStream().also { runBlocking { BackupRepository(source, srcGames, srcSettings).exportJson(it, now = 1) } }
+            .toString(Charsets.UTF_8)
+
+        val dstGames = GameRepository(PreferenceDataStoreFactory.create(scope = settingsScope) { File(tmp.newFolder(), "dg.preferences_pb") })
+        val dstSettings = newSettings("dsts")
+        val dst = BackupRepository(target, dstGames, dstSettings)
+        dst.importJson(ByteArrayInputStream(json.toByteArray()), isPro = true)
+
+        assertEquals(srcGames.storedResults(), dstGames.storedResults())
+        assertEquals(srcGames.completedLevels.first(), dstGames.completedLevels.first())
+        assertEquals(srcGames.daily.current(), dstGames.daily.current())
+        assertEquals(srcSettings.snapshot(), dstSettings.snapshot())
         assertEquals(source.itemDao().getAll(), target.itemDao().getAll())
     }
 

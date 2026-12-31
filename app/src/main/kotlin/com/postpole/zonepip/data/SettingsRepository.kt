@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.Currency
 import java.util.Locale
@@ -39,6 +40,16 @@ fun defaultCurrencyFor(locale: Locale): String =
     } catch (_: NullPointerException) {
         "USD"
     }
+
+/** The settings a backup carries; a null field means "not present" (left unchanged on restore). */
+data class SettingsSnapshot(
+    val themeMode: ThemeMode? = null,
+    val regionStyle: RegionStyleMode? = null,
+    val boardTheme: BoardTheme? = null,
+    val soundEnabled: Boolean? = null,
+    val hapticsEnabled: Boolean? = null,
+    val dynamicColor: Boolean? = null,
+)
 
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -144,6 +155,28 @@ class SettingsRepository @Inject constructor(
         if (!isValidCurrency(normalized)) return false
         dataStore.edit { it[DEFAULT_CURRENCY] = normalized }
         return true
+    }
+
+    /** The backed-up settings as currently stored (defaults filled in). */
+    suspend fun snapshot() = SettingsSnapshot(
+        themeMode = themeMode.first(),
+        regionStyle = regionStyle.first(),
+        boardTheme = boardTheme.first(),
+        soundEnabled = soundEnabled.first(),
+        hapticsEnabled = hapticsEnabled.first(),
+        dynamicColor = dynamicColor.first(),
+    )
+
+    /** Writes the non-null fields of [s] in one edit. Callers decide what a non-Pro device may store. */
+    suspend fun restore(s: SettingsSnapshot) {
+        dataStore.edit {
+            s.themeMode?.let { v -> it[THEME_MODE] = v.name }
+            s.regionStyle?.let { v -> it[REGION_STYLE] = v.name }
+            s.boardTheme?.let { v -> it[BOARD_THEME] = v.name }
+            s.soundEnabled?.let { v -> it[SOUND] = v }
+            s.hapticsEnabled?.let { v -> it[HAPTICS] = v }
+            s.dynamicColor?.let { v -> it[DYNAMIC_COLOR] = v }
+        }
     }
 
     /** Reads [key], treating a value stored under a different type (corrupt/renamed key) as unset. */

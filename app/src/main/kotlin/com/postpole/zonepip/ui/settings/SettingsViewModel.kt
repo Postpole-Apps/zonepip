@@ -175,7 +175,7 @@ class SettingsViewModel @Inject constructor(
             try {
                 val count = withContext(Dispatchers.IO) {
                     val input = resolver.openInputStream(uri) ?: error("Could not open $uri for reading")
-                    input.use { backup.importJson(it) }
+                    input.use { backup.importJson(it, isPro = billing.isPro.value) }
                 }
                 analytics.logEvent(AnalyticsEvents.BACKUP_IMPORTED, mapOf(AnalyticsParams.ITEM_COUNT to count))
                 _events.trySend(SettingsEvent.Imported(count))

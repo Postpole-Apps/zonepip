@@ -36,7 +36,7 @@ Google Analytics for Firebase (GA4) and Crashlytics are wired through the `Analy
 Events: `app_open`, `first_launch`, `screen_view`, `pro_screen_view`, `purchase_started`, `purchase` (value + currency), `purchase_restored`, `backup_exported`, `backup_imported`.
 
 ## Backup
-Settings > Back up to file / Restore from backup file use the Storage Access Framework (no storage permissions) and a versioned JSON format (`BackupRepository`); Items can also be exported as CSV. Android Auto Backup is off (`allowBackup=false` plus explicit `data_extraction_rules.xml`) so this is the only backup path.
+Settings > Back up to file / Restore from backup file use the Storage Access Framework (no storage permissions) and a versioned JSON format (`BackupRepository`, format v3); Items can also be exported as CSV. A backup carries items, cleared levels, per-level results (times, hints, undos), Daily cleared dates and streaks, and the board theme, region style, sound, haptics, theme mode and dynamic colour settings. It does not carry the Pro flag, the autosaved board, the tutorial flag or achievements; a Pro board theme restores as the default theme on a device without Pro. Restoring merges progress (better time per level, union of cleared levels and Daily dates, streak recomputed from the dates); v1 and v2 files still import and leave the data they do not carry untouched. A file from a newer version is rejected, and any invalid or oversized field fails the whole import before anything is written. Android Auto Backup is off (`allowBackup=false` plus explicit `data_extraction_rules.xml`) so this is the only backup path.
 
 ## CI
 The complete workflows are in `ci-templates/` (`ci.yml`, `release.yml`); copy them to `.github/workflows/`.
